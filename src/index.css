@@ -1,0 +1,96 @@
+@import "tailwindcss";
+@import "swiper/css";
+@import "swiper/css/effect-cards";
+
+@theme {
+  --color-water-blue-50: #f0f9ff;
+  --color-water-blue-100: #e0f2fe;
+  --color-water-blue-200: #bae6fd;
+  --color-water-blue-300: #7dd3fc;
+  --color-water-blue-400: #38bdf8;
+  --color-water-blue-500: #0ea5e9;
+  --color-water-blue-600: #0284c7;
+  --color-water-blue-700: #0369a1;
+  --color-water-blue-800: #075985;
+  --color-water-blue-900: #0c4a6e;
+  --color-water-blue-950: #082f49;
+
+  --color-water-teal-50: #f0fdfa;
+  --color-water-teal-100: #ccfbf1;
+  --color-water-teal-200: #99f6e4;
+  --color-water-teal-300: #5eead4;
+  --color-water-teal-400: #2dd4bf;
+  --color-water-teal-500: #14b8a6;
+  --color-water-teal-600: #0d9488;
+  --color-water-teal-700: #0f766e;
+  --color-water-teal-800: #115e59;
+  --color-water-teal-900: #134e4a;
+  --color-water-teal-950: #042f2e;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* 연관 이슈 Swiper 스타일 */
+.related-issues-swiper {
+  width: 100%;
+  padding-bottom: 0;
+}
+
+.related-issues-swiper .swiper-pagination {
+  display: none; /* 기본 pagination 숨기기 */
+}
+
+/* 스크롤바 숨기기 */
+* {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
+}
+
+*::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Opera */
+}
+
+html, body {
+  overflow-x: hidden; /* 가로 스크롤 방지 */
+}
+
+/* 스크롤은 가능하지만 스크롤바는 보이지 않음 */
+body {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch; /* iOS 부드러운 스크롤 */
+}
+
+/* Swiper 부드러운 애니메이션 */
+.meeting-swiper {
+  --swiper-pagination-color: #3b82f6;
+  padding-bottom: 60px;
+}
+
+.meeting-swiper .swiper-slide {
+  transition: all 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: transform;
+  height: auto;
+}
+
+.meeting-swiper .swiper-pagination-bullet {
+  transition: all 0.3s ease;
+  width: 8px;
+  height: 8px;
+}
+
+.meeting-swiper .swiper-pagination-bullet-active {
+  transform: scale(1.2);
+  width: 12px;
+  height: 12px;
+}
