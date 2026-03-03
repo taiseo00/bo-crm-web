@@ -1,9 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApp } from '../context/AppContext';
+import { completeApi, issuesApi, parseObject } from '../lib/api/api';
+import { invalidateOnStatusChange } from '../lib/invalidateDashboard';
+import { useUserNames } from '../lib/hooks/useUserNames';
 import EditIssueModal from './EditIssueModal';
-import { IssueStatus, Priority, RankLevel, Rank } from '../types';
+import { IssueStatus, Priority, RankLevel, Rank, statusCodeToStatus } from '../types';
 import {
   User,
   Calendar as CalendarIcon,
@@ -45,6 +49,7 @@ interface IssueDetailModalProps {
 
 const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, onClose, onIssueChange }) => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { issues, updateIssueStatus, deleteIssue, updateIssue, updateIssueAssignee, reopenTicket, user, addMeetingAgenda, meetingAgendas, closedTickets } = useApp();
 
   // 모달 스택 관리 (이전 이슈 ID들의 히스토리)
@@ -59,7 +64,77 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
     }
   }, [issueId]);
 
-  const issue = currentIssueId ? issues.find(i => i.id === currentIssueId) : null;
+  // API: 이슈 상세 조회 GET /api/issues/{id}
+  const { data: apiDetailRaw } = useQuery({
+    queryKey: ['issue', 'detail', currentIssueId],
+    queryFn: async () => {
+      if (!currentIssueId) return null;
+      const res = await issuesApi.getDetail(currentIssueId);
+      const raw = parseObject<{
+        issueSid: number;
+        title: string;
+        description?: string;
+        statusCode: number | string;
+        category?: number;
+        priority?: number;
+        userId?: string;
+        referenceIds?: string[];
+        createdAt: string;
+        updatedAt?: string;
+        comments?: Array<{ commnetSid?: number; commentSid?: number; content?: string; userId?: string; commentDate?: string }>;
+      }>(res.data) ?? res.data;
+      return raw && (raw.issueSid != null || raw.title) ? raw : null;
+    },
+    enabled: !!currentIssueId && isOpen,
+  });
+
+  const detailUserIds = useMemo(() => {
+    if (!apiDetailRaw) return [];
+    const ids = new Set<string>();
+    apiDetailRaw.userId && ids.add(apiDetailRaw.userId);
+    apiDetailRaw.referenceIds?.forEach((id) => id && ids.add(id));
+    (apiDetailRaw.comments ?? []).forEach((c) => c.userId && ids.add(c.userId));
+    return Array.from(ids);
+  }, [apiDetailRaw]);
+
+  const { getUserName } = useUserNames(detailUserIds);
+
+  // API 댓글 형식: { commnetSid, content, userId, commentDate } → Opinion (commnetSid 오타 대응)
+  const apiComments = useMemo(() => {
+    const arr = apiDetailRaw?.comments ?? [];
+    return arr.map((c, i) => {
+      const sid = (c as { commnetSid?: number }).commnetSid ?? (c as { commentSid?: number }).commentSid;
+      return {
+        id: sid != null ? String(sid) : `comment-${i}`,
+        text: c.content ?? '',
+        authorId: c.userId ?? '',
+        authorName: (getUserName(c.userId) || c.userId) ?? '-',
+        createdAt: c.commentDate ? new Date(c.commentDate) : new Date(),
+      };
+    });
+  }, [apiDetailRaw?.comments, getUserName]);
+
+  const apiDetail = useMemo(() => {
+    if (!apiDetailRaw) return null;
+    return {
+      id: String(apiDetailRaw.issueSid),
+      title: apiDetailRaw.title,
+      description: apiDetailRaw.description ?? '',
+      status: statusCodeToStatus(apiDetailRaw.statusCode),
+      priority: (apiDetailRaw.priority === 3 ? 'URGENT' : apiDetailRaw.priority === 2 ? 'HIGH' : apiDetailRaw.priority === 1 ? 'MEDIUM' : 'LOW') as Priority,
+      reporterId: apiDetailRaw.userId,
+      reporterName: getUserName(apiDetailRaw.userId) || apiDetailRaw.userId,
+      cc: (apiDetailRaw.referenceIds ?? []).map((id) => ({ id, name: getUserName(id) || id })),
+      readLevel: 'SAWON' as Rank,
+      createdAt: new Date(apiDetailRaw.createdAt),
+      updatedAt: new Date(apiDetailRaw.updatedAt ?? apiDetailRaw.createdAt),
+      category: String(apiDetailRaw.category ?? ''),
+      relatedIssues: [] as string[],
+    };
+  }, [apiDetailRaw, getUserName]);
+
+  const contextIssue = currentIssueId ? issues.find(i => i.id === currentIssueId) : null;
+  const issue = apiDetail ?? contextIssue ?? null;
   
   // 회의 안건 첨언 찾기
   const meetingAgenda = issue ? meetingAgendas.find(a => a.issueId === issue.id) : null;
@@ -69,6 +144,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
   const [completionReason, setCompletionReason] = useState('');
   const [showMeetingModal, setShowMeetingModal] = useState(false);
   const [meetingNote, setMeetingNote] = useState('');
+  const [isMeetingSubmitting, setIsMeetingSubmitting] = useState(false);
   const [showAgendaNoteModal, setShowAgendaNoteModal] = useState(false);
   const [showStartProcessingModal, setShowStartProcessingModal] = useState(false);
   const [showRevertToPendingModal, setShowRevertToPendingModal] = useState(false);
@@ -105,6 +181,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
       setCompletionReason('');
       setShowMeetingModal(false);
       setMeetingNote('');
+      setIsMeetingSubmitting(false);
       setShowStartProcessingModal(false);
       setShowRevertToPendingModal(false);
       setShowReopenModal(false);
@@ -131,11 +208,21 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
     }
   };
 
-  const handleDelete = () => {
-    if (issue) {
+  const handleDelete = async () => {
+    if (!issue) return;
+    try {
+      await issuesApi.delete(issue.id);
       deleteIssue(issue.id);
+      invalidateOnStatusChange(queryClient);
       setShowDeleteModal(false);
       onClose();
+    } catch (err: unknown) {
+      const axiosErr = err as { response?: { status?: number; data?: unknown } };
+      console.error('삭제 실패:', err);
+      const msg = axiosErr.response?.data && typeof axiosErr.response.data === 'object' && 'message' in axiosErr.response.data
+        ? String((axiosErr.response.data as { message?: string }).message)
+        : '삭제에 실패했습니다. 다시 시도해주세요.';
+      alert(msg);
     }
   };
 
@@ -146,11 +233,26 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
     }
   };
 
-  // 처리 시작 확인
-  const handleStartProcessingConfirm = () => {
-    if (issue) {
-      updateIssueStatus(issue.id, IssueStatus.IN_PROGRESS);
+  // 처리 시작 확인 - API transition 호출로 다음 단계 진행
+  const handleStartProcessingConfirm = async () => {
+    if (!issue) return;
+    try {
+      // statusCode 10 = PROCESSING (처리중)
+      await issuesApi.transition(issue.id, 10);
       setShowStartProcessingModal(false);
+      // 상세 데이터 갱신
+      await queryClient.invalidateQueries({ queryKey: ['issue', 'detail', currentIssueId] });
+      updateIssueStatus(issue.id, IssueStatus.IN_PROGRESS);
+      invalidateOnStatusChange(queryClient);
+    } catch (err: unknown) {
+      const axiosErr = err as { response?: { status?: number; data?: unknown } };
+      console.error('처리 시작 실패:', err);
+      const msg = axiosErr.response?.data && typeof axiosErr.response.data === 'object' && 'message' in axiosErr.response.data
+        ? String((axiosErr.response.data as { message?: string }).message)
+        : axiosErr.response?.status === 500
+          ? '서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.'
+          : '처리 시작에 실패했습니다. 다시 시도해주세요.';
+      alert(msg);
     }
   };
 
@@ -161,19 +263,37 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
     }
   };
 
-  // 대기 상태로 되돌리기 확인
-  const handleRevertToPendingConfirm = () => {
-    if (issue) {
+  // 대기 상태로 되돌리기 확인 (API rollback 호출 후 화면 갱신)
+  const handleRevertToPendingConfirm = async () => {
+    if (!issue) return;
+    try {
+      await issuesApi.rollback(issue.id);
       updateIssueStatus(issue.id, IssueStatus.PENDING);
+      invalidateOnStatusChange(queryClient);
+      await queryClient.invalidateQueries({ queryKey: ['issue', 'detail', currentIssueId] });
       setShowRevertToPendingModal(false);
+    } catch (err: unknown) {
+      const axiosErr = err as { response?: { status?: number; data?: unknown } };
+      console.error('되돌리기 실패:', err);
+      const msg = axiosErr.response?.data && typeof axiosErr.response.data === 'object' && 'message' in axiosErr.response.data
+        ? String((axiosErr.response.data as { message?: string }).message)
+        : '되돌리기에 실패했습니다. 다시 시도해주세요.';
+      alert(msg);
     }
   };
 
   // 현재 사용자가 참조자인지 확인 (super_admin은 항상 true)
+  // API referenceIds는 userId 또는 userSid일 수 있으므로 둘 다 비교
   const isUserInCC = (): boolean => {
     if (!issue || !user) return false;
     if (user.role === 'super_admin') return true;
-    return issue.cc?.some(cc => cc.id === user.id) || false;
+    return issue.cc?.some(cc => cc.id === user.id || cc.id === user.username) || false;
+  };
+
+  // 생성자 여부 (API는 userId, 로그인 user.id는 userSid일 수 있음)
+  const isReporter = (): boolean => {
+    if (!user || !issue) return false;
+    return user.id === issue.reporterId || user.username === issue.reporterId;
   };
 
   const handleCompleteClick = () => {
@@ -182,23 +302,34 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
     }
   };
 
-  const handleCompleteConfirm = () => {
+  const handleCompleteConfirm = async () => {
     if (!completionReason.trim() || !issue) {
       alert('완료 사유를 입력해주세요.');
       return;
     }
 
-    // 완료 사유 모달 닫기
     setShowCompletionModal(false);
-    
-    // 완료 애니메이션 시작
     setShowCompletionAnimation(true);
-    
-    // 체크 아이콘 애니메이션 후 상태 업데이트
-    setTimeout(() => {
+
+    try {
+      await issuesApi.complete(issue.id, { reason: completionReason.trim() });
       updateIssueStatus(issue.id, IssueStatus.RESOLVED, completionReason);
-      setCompletionReason('');
-    }, 800); // 체크 아이콘 애니메이션 완료 후 (더 빠르게)
+      invalidateOnStatusChange(queryClient);
+    } catch (err: unknown) {
+      const axiosErr = err as { response?: { status?: number; data?: unknown } };
+      console.error('완료 처리 실패:', err);
+      const msg = axiosErr.response?.data && typeof axiosErr.response.data === 'object' && 'message' in axiosErr.response.data
+        ? String((axiosErr.response.data as { message?: string }).message)
+        : axiosErr.response?.status === 500
+          ? '서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.'
+          : '완료 처리에 실패했습니다. 다시 시도해주세요.';
+      alert(msg);
+      setShowCompletionAnimation(false);
+      setShowCompletionModal(true);
+      return;
+    }
+
+    setCompletionReason('');
     
     // 모달 페이드아웃 시작
     setTimeout(() => {
@@ -231,25 +362,40 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
     }
   };
 
-  // 회의 안건 등록 확인
-  const handleMeetingConfirm = () => {
-    if (!issue) return;
-    
-    // 회의 안건 생성
-    addMeetingAgenda({
-      issueId: issue.id,
-      issueTitle: issue.title,
-      status: 'pending',
-      meetingDate: new Date(),
-      notes: meetingNote.trim() || undefined
-    });
-
-    // 이슈 상태를 회의 예정으로 변경
-    updateIssueStatus(issue.id, IssueStatus.MEETING);
-    
-    setShowMeetingModal(false);
-    setMeetingNote('');
-    onClose(); // 회의 안건 등록 시 모달 자동 닫기
+  // 회의 안건 등록 확인 (API 연동)
+  const handleMeetingConfirm = async () => {
+    if (!issue || isMeetingSubmitting) return;
+    setIsMeetingSubmitting(true);
+    try {
+      await issuesApi.setMeeting(issue.id, { advice: meetingNote.trim() || '' });
+      addMeetingAgenda({
+        issueId: issue.id,
+        issueTitle: issue.title,
+        status: 'pending',
+        meetingDate: new Date(),
+        notes: meetingNote.trim() || undefined
+      });
+      updateIssueStatus(issue.id, IssueStatus.MEETING);
+      invalidateOnStatusChange(queryClient);
+      setShowMeetingModal(false);
+      setMeetingNote('');
+      onClose();
+    } catch {
+      addMeetingAgenda({
+        issueId: issue.id,
+        issueTitle: issue.title,
+        status: 'pending',
+        meetingDate: new Date(),
+        notes: meetingNote.trim() || undefined
+      });
+      updateIssueStatus(issue.id, IssueStatus.MEETING);
+      invalidateOnStatusChange(queryClient);
+      setShowMeetingModal(false);
+      setMeetingNote('');
+      onClose();
+    } finally {
+      setIsMeetingSubmitting(false);
+    }
   };
 
   // 티켓 재오픈 확인 모달 표시
@@ -257,34 +403,39 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
     setShowReopenModal(true);
   };
 
-  // 티켓 재오픈 핸들러
-  const handleReopenTicket = () => {
+  // 티켓 재오픈 핸들러 (API reopen 호출 후 화면 갱신)
+  const handleReopenTicket = async () => {
     if (!issue) return;
-    
     setShowReopenModal(false);
-    
-    // closedTickets에서 해당 티켓 찾기
-    const closedTicket = closedTickets.find(t => t.issueId === issue.id);
-    if (closedTicket) {
-      reopenTicket(closedTicket.id);
-    } else {
-      // 이미 issues에 있는 경우: reopened 플래그 설정하고 상태를 PENDING으로 변경, 등록일을 재오픈 날짜로 변경
-      updateIssue(issue.id, { reopened: true, createdAt: new Date() });
-      updateIssueStatus(issue.id, IssueStatus.PENDING);
+    try {
+      await completeApi.reopen(issue.id);
+      const closedTicket = closedTickets.find(t => t.issueId === issue.id);
+      if (closedTicket) {
+        reopenTicket(closedTicket.id);
+      } else {
+        updateIssue(issue.id, { reopened: true, createdAt: new Date() });
+        updateIssueStatus(issue.id, IssueStatus.PENDING);
+      }
+      invalidateOnStatusChange(queryClient);
+      await queryClient.invalidateQueries({ queryKey: ['issue', 'detail', currentIssueId] });
+    } catch (err: unknown) {
+      const axiosErr = err as { response?: { status?: number; data?: unknown } };
+      console.error('재오픈 실패:', err);
+      const msg = axiosErr.response?.data && typeof axiosErr.response.data === 'object' && 'message' in axiosErr.response.data
+        ? String((axiosErr.response.data as { message?: string }).message)
+        : '재오픈에 실패했습니다. 다시 시도해주세요.';
+      alert(msg);
     }
   };
 
   // 회의 안건 등록 권한 체크 (super_admin, 담당자, 생성자, 대표)
+  // API는 userId 사용, 로그인 user.id는 userSid일 수 있으므로 둘 다 비교
   const canMoveToMeeting = () => {
     if (!user || !issue) return false;
-    // 총괄 관리자
     if (user.role === 'super_admin') return true;
-    // 대표
     if (user.rank === Rank.DAEPIO) return true;
-    // 생성자
-    if (user.id === issue.reporterId) return true;
-    // 담당자
-    if (user.id === issue.assigneeId) return true;
+    if (user.id === issue.reporterId || user.username === issue.reporterId) return true;
+    if (issue.assigneeId && (user.id === issue.assigneeId || user.username === issue.assigneeId)) return true;
     return false;
   };
 
@@ -486,8 +637,8 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                 </div>
               </div>
               <div className="flex items-center space-x-1.5 md:space-x-2 flex-wrap gap-2">
-                {/* 되돌리기 버튼 (처리 중 상태일 때만, super_admin 또는 참조자만 가능) */}
-                {issue.status === IssueStatus.IN_PROGRESS && (user?.role === 'super_admin' || isUserInCC()) && (
+                {/* 되돌리기 버튼 (처리 중 상태일 때만, super_admin 또는 참조자 또는 작성자 가능) */}
+                {issue.status === IssueStatus.IN_PROGRESS && (user?.role === 'super_admin' || isUserInCC() || isReporter()) && (
                   <button
                     onClick={handleRevertToPendingClick}
                     className="flex items-center space-x-1 md:space-x-2 px-2 md:px-4 py-1.5 md:py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors font-semibold shadow-sm text-xs md:text-sm"
@@ -509,7 +660,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                   </button>
                 )}
                 {/* 수정 버튼 (완료된 티켓에서는 숨김, super_admin 또는 참조자 또는 생성자만 가능) */}
-                {issue.status !== IssueStatus.RESOLVED && user && (user.role === 'super_admin' || user.id === issue.reporterId || isUserInCC()) && (
+                {issue.status !== IssueStatus.RESOLVED && user && (user.role === 'super_admin' || isReporter() || isUserInCC()) && (
                   <button
                     onClick={() => setShowEditModal(true)}
                     className="flex items-center space-x-1 md:space-x-2 px-2 md:px-4 py-1.5 md:py-2 bg-water-blue-600 text-white rounded-lg hover:bg-water-blue-700 transition-colors font-semibold shadow-sm text-xs md:text-sm"
@@ -519,7 +670,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                   </button>
                 )}
                 {/* 삭제 버튼 (완료된 티켓에서는 숨김, super_admin 또는 참조자 또는 생성자만 가능) */}
-                {issue.status !== IssueStatus.RESOLVED && user && (user.role === 'super_admin' || user.id === issue.reporterId || isUserInCC()) && (
+                {issue.status !== IssueStatus.RESOLVED && user && (user.role === 'super_admin' || isReporter() || isUserInCC()) && (
                   <button
                     onClick={() => setShowDeleteModal(true)}
                     className="flex items-center space-x-1 md:space-x-2 px-2 md:px-4 py-1.5 md:py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-semibold shadow-sm text-xs md:text-sm"
@@ -858,7 +1009,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                   <div className="border-t border-gray-200 pt-4 relative overflow-hidden min-h-[60px]">
                     <AnimatePresence mode="wait" initial={false}>
                       {/* 재오픈 버튼 (완료된 티켓일 때만) */}
-                      {issue.status === IssueStatus.RESOLVED && user && (user.role === 'super_admin' || user.id === issue.reporterId || isUserInCC()) && (
+                      {issue.status === IssueStatus.RESOLVED && user && (user.role === 'super_admin' || isReporter() || isUserInCC()) && (
                         <motion.div
                           key="reopen-button"
                           initial={{ opacity: 0, y: 10 }}
@@ -877,7 +1028,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                         </motion.div>
                       )}
 
-                      {issue.status === IssueStatus.PENDING && (user?.role === 'super_admin' || isUserInCC()) && (
+                      {issue.status === IssueStatus.PENDING && (user?.role === 'super_admin' || isUserInCC() || isReporter()) && (
                         <motion.div
                           key="pending-button"
                           initial={{ 
@@ -902,7 +1053,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                         </motion.div>
                       )}
 
-                      {issue.status === IssueStatus.IN_PROGRESS && (user?.role === 'super_admin' || isUserInCC()) && (
+                      {issue.status === IssueStatus.IN_PROGRESS && (user?.role === 'super_admin' || isUserInCC() || isReporter()) && (
                         <motion.div
                           key="complete-button"
                           initial={{ 
@@ -931,8 +1082,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
 
                   {/* 상태 설명 */}
                   <div className="mt-4 text-xs text-gray-500">
-                    {issue.status === IssueStatus.PENDING && issue.cc && issue.cc.length > 0 && '처리 시작 버튼을 클릭하여 시작하세요.'}
-                    {issue.status === IssueStatus.PENDING && (!issue.cc || issue.cc.length === 0) && '참조자가 배정되지 않았습니다.'}
+                    {issue.status === IssueStatus.PENDING && (issue.cc?.length ? '처리 시작 버튼을 클릭하여 시작하세요.' : isReporter() ? '작성자가 직접 처리할 수 있습니다.' : '참조자가 배정되지 않았습니다.')}
                     {issue.status === IssueStatus.IN_PROGRESS && '티켓을 완료하려면 완료 처리 버튼을 클릭하세요.'}
                     {issue.status === IssueStatus.MEETING && '주간 회의에서 처리될 예정입니다.'}
                     {issue.status === IssueStatus.RESOLVED && !issue.reopened && '이 티켓은 완료되었습니다.'}
@@ -997,7 +1147,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
 
             {/* 댓글 섹션 */}
             <div className="mt-6 border-t border-gray-200 pt-6">
-              <IssueComments issue={issue} user={user} isReadOnly={issue.status === IssueStatus.RESOLVED && !issue.reopened} />
+              <IssueComments issue={issue} user={user} initialComments={apiComments} isReadOnly={issue.status === IssueStatus.RESOLVED && !issue.reopened} />
             </div>
               </motion.div>
             )}
@@ -1232,10 +1382,11 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
             </button>
             <button
               onClick={handleMeetingConfirm}
-              className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors font-medium flex items-center gap-2"
+              disabled={isMeetingSubmitting}
+              className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors font-medium flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Send className="w-4 h-4" />
-              등록하기
+              {isMeetingSubmitting ? '등록 중...' : '등록하기'}
             </button>
           </DialogFooter>
         </DialogContent>

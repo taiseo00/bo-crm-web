@@ -1,6 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useApp } from '../context/AppContext';
-import { IssueStatus, Priority, type Issue } from '../types';
+import { IssueStatus, Priority, statusCodeToStatus, type Issue } from '../types';
+import { issuesApi, parseArray } from '../lib/api/api';
+import { useUserNames } from '../lib/hooks/useUserNames';
 import { Search, Plus, User as UserIcon, Calendar, AlertCircle, Clock, Filter, X, SlidersHorizontal, ChevronDown, ChevronUp } from 'lucide-react';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
@@ -10,11 +13,16 @@ import { motion, AnimatePresence } from 'framer-motion';
 import IssueDetailModal from '../components/IssueDetailModal';
 import CreateIssueModal from '../components/CreateIssueModal';
 
+const priorityCodeToPriority = (code: number): Priority => {
+  const map: Record<number, Priority> = { 0: Priority.LOW, 1: Priority.MEDIUM, 2: Priority.HIGH, 3: Priority.URGENT };
+  return map[code] ?? Priority.MEDIUM;
+};
+
 const IssueList: React.FC = () => {
   const [selectedIssueId, setSelectedIssueId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const { issues, user } = useApp();
+  const { issues: contextIssues, user } = useApp();
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterPriority, setFilterPriority] = useState<string>('all');
@@ -24,17 +32,54 @@ const IssueList: React.FC = () => {
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
 
+  // API: 이슈 목록 (검색어 있으면 검색 API)
+  const { data: listData } = useQuery({
+    queryKey: ['issues', 'list', searchTerm],
+    queryFn: async () => {
+      const res = searchTerm.trim()
+        ? await issuesApi.search(searchTerm.trim())
+        : await issuesApi.getList();
+      return parseArray<{ issueSid: number; title: string; shortDescription?: string; statusCode: number | string; priority: number; userId: string; referenceIds?: string[]; createdAt: string; reopen?: boolean }>(res.data);
+    },
+    enabled: !!user,
+  });
+
+  const userIds = useMemo(() => {
+    const ids = new Set<string>();
+    listData?.forEach((r) => {
+      r.userId && ids.add(r.userId);
+      r.referenceIds?.forEach((id) => id && ids.add(id));
+    });
+    return Array.from(ids);
+  }, [listData]);
+
+  const { getUserName } = useUserNames(userIds);
+
+  // 이슈 목록: API 우선, 없으면 로컬 (userId → userName 매핑)
+  const issues = useMemo(() => {
+    if (listData?.length) {
+      return listData.map((r) => ({
+        id: String(r.issueSid),
+        title: r.title,
+        description: r.shortDescription ?? '',
+        status: statusCodeToStatus(r.statusCode),
+        priority: priorityCodeToPriority(r.priority),
+        reporterId: r.userId,
+        reporterName: getUserName(r.userId) || r.userId,
+        cc: (r.referenceIds ?? []).map((id) => ({ id, name: getUserName(id) || id })),
+        readLevel: 'SAWON' as const,
+        createdAt: new Date(r.createdAt),
+        updatedAt: new Date(r.createdAt),
+        reopened: r.reopen ?? false,
+        category: '',
+      })) as Issue[];
+    }
+    return contextIssues;
+  }, [listData, contextIssues, getUserName]);
+
   // 필터링 및 정렬
   const filteredIssues = issues
     .filter(issue => {
-      // 종료된 티켓과 회의 예정 티켓 제외
-      const isClosed = isTerminalState(issue.status as any);
-      const isInMeeting = issue.status === IssueStatus.MEETING;
-
-      if (isClosed || isInMeeting) {
-        return false; // 종료된 티켓과 회의 예정 티켓은 이슈 목록에서 제외
-      }
-
       // 검색 (제목, 설명)
       const matchesSearch = searchTerm === '' || (
         issue.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -52,10 +97,12 @@ const IssueList: React.FC = () => {
       const matchesCategory = filterCategory === 'all' || issue.category === filterCategory;
 
       // 권한 체크 (총괄 관리자는 모든 티켓 확인 가능, 그 외는 생성자/참조자만)
+      // API는 userId 사용, user.id/user.username 둘 다 비교
       const canView = user && (
         user.role === 'super_admin' ||
         issue.reporterId === user.id ||
-        issue.cc?.some(ccUser => ccUser.id === user.id)
+        issue.reporterId === user.username ||
+        issue.cc?.some(ccUser => ccUser.id === user.id || ccUser.id === user.username)
       );
 
       return matchesSearch && matchesStatus && matchesPriority && matchesCategory && canView;
@@ -92,7 +139,7 @@ const IssueList: React.FC = () => {
     }
   };
 
-  const getStatusText = (status: IssueStatus) => {
+  const getStatusText = (status: IssueStatus | string) => {
     switch (status) {
       case IssueStatus.PENDING:
         return '이슈 제기';
@@ -102,6 +149,8 @@ const IssueList: React.FC = () => {
         return '회의 예정';
       case IssueStatus.RESOLVED:
         return '완료됨';
+      case 'reopened':
+        return '재오픈';
       default:
         return status;
     }
@@ -287,7 +336,7 @@ const IssueList: React.FC = () => {
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-2">상태</label>
                 <div className="flex flex-wrap gap-2">
-                  {['all', 'PENDING', 'IN_PROGRESS', 'reopened'].map((status) => (
+                  {['all', 'PENDING', 'IN_PROGRESS', 'MEETING', 'RESOLVED', 'reopened'].map((status) => (
                     <button
                       key={status}
                       onClick={() => setFilterStatus(status)}

@@ -12,6 +12,10 @@ interface DateIssuesSlideModalProps {
   date: Date | null;
   issues: Issue[];
   currentUser: User | null;
+  /** API 로딩 중일 때 true (캘린더 일자 클릭 시 상세 조회) */
+  isLoading?: boolean;
+  /** API에서 조회한 데이터인 경우 true (권한 필터 생략, 백엔드에서 이미 필터링됨) */
+  fromApi?: boolean;
 }
 
 const DateIssuesSlideModal: React.FC<DateIssuesSlideModalProps> = ({
@@ -19,34 +23,28 @@ const DateIssuesSlideModal: React.FC<DateIssuesSlideModalProps> = ({
   onClose,
   date,
   issues,
-  currentUser
+  currentUser,
+  isLoading = false,
+  fromApi = false,
 }) => {
   const [selectedIssueId, setSelectedIssueId] = React.useState<string | null>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = React.useState(false);
 
-  // 해당 날짜의 이슈 필터링 (완료된 티켓 제외)
-  const dateIssues = React.useMemo(() => {
-    if (!date) return [];
-    const dateKey = format(date, 'yyyy-MM-dd');
-    return issues.filter(issue => {
-      // 완료된 티켓은 제외
-      if (issue.status === 'RESOLVED') return false;
-      const issueDateKey = format(new Date(issue.createdAt), 'yyyy-MM-dd');
-      return issueDateKey === dateKey;
-    });
-  }, [date, issues]);
+  // 전달받은 issues는 이미 해당 날짜로 필터된 목록 (API 또는 로컬)
+  const dateIssues = issues;
 
-  // 권한 체크: 총괄 관리자는 모든 티켓 확인 가능, 그 외는 본인이 확인 가능한 이슈만 필터링
+  // 권한 체크: API 데이터는 백엔드에서 이미 필터링됨. 로컬은 총괄 관리자 또는 본인 이슈만
   const viewableIssues = React.useMemo(() => {
     if (!currentUser) return [];
+    if (fromApi) return dateIssues;
     if (currentUser.role === 'super_admin') return dateIssues;
-    return dateIssues.filter(issue => {
+    return dateIssues.filter((issue) => {
       return (
         issue.reporterId === currentUser.id ||
-        issue.cc?.some(ccUser => ccUser.id === currentUser.id)
+        issue.cc?.some((ccUser) => ccUser.id === currentUser.id)
       );
     });
-  }, [dateIssues, currentUser]);
+  }, [dateIssues, currentUser, fromApi]);
 
   const handleIssueClick = (issueId: string) => {
     setSelectedIssueId(issueId);
@@ -147,7 +145,12 @@ const DateIssuesSlideModal: React.FC<DateIssuesSlideModalProps> = ({
 
               {/* 이슈 목록 */}
               <div className="flex-1 overflow-y-auto p-4">
-                {viewableIssues.length > 0 ? (
+                {isLoading ? (
+                  <div className="flex flex-col items-center justify-center py-12">
+                    <div className="w-8 h-8 border-2 border-water-blue-600 border-t-transparent rounded-full animate-spin mb-3" />
+                    <p className="text-sm text-gray-500">이슈 목록을 불러오는 중...</p>
+                  </div>
+                ) : viewableIssues.length > 0 ? (
                   <div className="space-y-3">
                     {viewableIssues.map(issue => (
                       <motion.div

@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useApp } from '../context/AppContext';
+import { issuesApi } from '../lib/api/api';
+import { invalidateOnStatusChange } from '../lib/invalidateDashboard';
 import { Priority, Rank } from '../types';
 import { Save, X, Upload, Link as LinkIcon, Paperclip, File } from 'lucide-react';
 import { AssigneeAssignment } from './AssigneeAssignment';
@@ -21,7 +24,13 @@ interface EditIssueModalProps {
   onSuccess?: () => void; // 수정 성공 시 콜백
 }
 
+const priorityToCode = (p: Priority): number => {
+  const map: Record<Priority, number> = { [Priority.LOW]: 0, [Priority.MEDIUM]: 1, [Priority.HIGH]: 2, [Priority.URGENT]: 3 };
+  return map[p] ?? 1;
+};
+
 const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, isOpen, onClose, onSuccess }) => {
+  const queryClient = useQueryClient();
   const { user, issues, updateIssue } = useApp();
 
   const issue = issues.find(i => i.id === issueId);
@@ -109,25 +118,40 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, isOpen, onClos
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!validateForm() || !issue) return;
 
-    if (!validateForm()) {
-      return;
-    }
+    const categoryNum = typeof formData.category === 'string' && /^\d+$/.test(formData.category)
+      ? Number(formData.category)
+      : 0;
 
-    updateIssue(issueId, {
-      title: formData.title,
-      description: formData.description,
-      priority: formData.priority,
-      category: formData.category,
-      cc: selectedCC,
-      relatedIssues: selectedRelatedIssues.length > 0 ? selectedRelatedIssues : undefined
-    });
-
-    onClose();
-    if (onSuccess) {
-      onSuccess();
+    try {
+      await issuesApi.update(issueId, {
+        title: formData.title,
+        description: formData.description,
+        category: categoryNum,
+        priority: priorityToCode(formData.priority),
+      });
+      updateIssue(issueId, {
+        title: formData.title,
+        description: formData.description,
+        priority: formData.priority,
+        category: formData.category,
+        cc: selectedCC,
+        relatedIssues: selectedRelatedIssues.length > 0 ? selectedRelatedIssues : undefined
+      });
+      invalidateOnStatusChange(queryClient);
+      await queryClient.invalidateQueries({ queryKey: ['issue', 'detail', issueId] });
+      onClose();
+      onSuccess?.();
+    } catch (err: unknown) {
+      const axiosErr = err as { response?: { data?: unknown } };
+      console.error('수정 실패:', err);
+      const msg = axiosErr.response?.data && typeof axiosErr.response.data === 'object' && 'message' in axiosErr.response.data
+        ? String((axiosErr.response.data as { message?: string }).message)
+        : '수정에 실패했습니다. 다시 시도해주세요.';
+      alert(msg);
     }
   };
 

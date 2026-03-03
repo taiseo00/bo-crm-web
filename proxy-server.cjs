@@ -10,31 +10,37 @@ const TARGET = 'http://main.ksmartpia.kr:3001';
 const PORT = 3002;
 
 const server = http.createServer((req, res) => {
-  if (req.method !== 'POST' || !req.url.startsWith('/gateway/')) {
+  // 디버그: 수신 경로 확인
+  console.log('[프록시] 수신:', req.method, req.url, req.headers.authorization ? '(토큰 있음)' : '(토큰 없음)');
+
+  if (!req.url?.startsWith('/gateway/')) {
+    console.log('[프록시] 404: 경로가 /gateway/로 시작하지 않음');
     res.writeHead(404);
     res.end();
     return;
   }
 
   const targetUrl = TARGET + req.url;
+  console.log('[프록시] 전달 →', targetUrl);
   const url = new URL(targetUrl);
   const isHttps = url.protocol === 'https:';
   const lib = isHttps ? https : http;
+  const isPost = req.method === 'POST';
 
-  const chunks = [];
-  req.on('data', (chunk) => chunks.push(chunk));
-  req.on('end', () => {
-    const body = Buffer.concat(chunks);
+  const doProxy = (body) => {
     const options = {
       hostname: url.hostname,
       port: url.port || (isHttps ? 443 : 80),
       path: url.pathname + url.search,
-      method: 'POST',
+      method: req.method,
       headers: {
         'Content-Type': req.headers['content-type'] || 'application/json',
-        'Content-Length': body.length,
+        ...(req.headers.authorization && { Authorization: req.headers.authorization }),
       },
     };
+    if (isPost && body?.length) {
+      options.headers['Content-Length'] = body.length;
+    }
 
     const proxyReq = lib.request(options, (proxyRes) => {
       res.writeHead(proxyRes.statusCode, proxyRes.headers);
@@ -47,9 +53,19 @@ const server = http.createServer((req, res) => {
       res.end(JSON.stringify({ error: err.message }));
     });
 
-    proxyReq.write(body);
+    if (isPost && body?.length) {
+      proxyReq.write(body);
+    }
     proxyReq.end();
-  });
+  };
+
+  if (isPost) {
+    const chunks = [];
+    req.on('data', (chunk) => chunks.push(chunk));
+    req.on('end', () => doProxy(Buffer.concat(chunks)));
+  } else {
+    doProxy(null);
+  }
 });
 
 server.listen(PORT, () => {

@@ -15,6 +15,21 @@ export const IssueStatus = {
   REOPENED: 'REOPENED' as IssueStatus
 } as const;
 
+/** 백엔드 statusCode: CREATED(0), PROCESSING(10), SCHEDULED(11), COMPLETED(20) */
+export const StatusCode = { CREATED: 0, PROCESSING: 10, SCHEDULED: 11, COMPLETED: 20 } as const;
+
+/** statusCode → IssueStatus 매핑 */
+export function statusCodeToStatus(code: number | string): IssueStatus {
+  const n = typeof code === 'string' ? parseInt(code, 10) : code;
+  const map: Record<number, IssueStatus> = {
+    0: IssueStatus.PENDING,   // CREATED - 이슈 제기
+    10: IssueStatus.IN_PROGRESS,  // PROCESSING - 처리중
+    11: IssueStatus.MEETING,  // SCHEDULED - 회의 예정
+    20: IssueStatus.RESOLVED, // COMPLETED - 완료된 이슈
+  };
+  return map[n] ?? IssueStatus.PENDING;
+}
+
 // 우선순위 타입
 export type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
 

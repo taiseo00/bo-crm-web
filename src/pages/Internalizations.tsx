@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useApp } from '../context/AppContext';
-import { IssueStatus, Priority } from '../types';
+import { completeApi, gatewayApi, parseArray } from '../lib/api/api';
+import { IssueStatus, Priority, StatusCode } from '../types';
 import { Archive, FileText, User, CheckCircle2, Search, Filter } from 'lucide-react';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
@@ -8,7 +10,103 @@ import { motion } from 'framer-motion';
 import IssueDetailModal from '../components/IssueDetailModal';
 
 const Internalizations: React.FC = () => {
-  const { closedTickets, user } = useApp();
+  const { closedTickets: contextClosedTickets, user } = useApp();
+
+  // API: 완료된 이슈 조회 (userId, createdBy, reporterId, user_id 등록자 필드 지원)
+  type CompleteItem = {
+    issueSid: number;
+    title: string;
+    shortDescription?: string;
+    statusCode: number;
+    priority: number;
+    userId?: string;
+    createdBy?: string;
+    reporterId?: string;
+    user_id?: string;
+    user_name?: string;
+    created_by?: string;
+    reporter_id?: string;
+    user?: { userId?: string; userName?: string; user_id?: string; user_name?: string };
+    createdAt: string;
+    closedDate?: string;
+    source?: 'issue' | 'meeting';
+  };
+
+  const { data: completeData } = useQuery({
+    queryKey: ['complete', 'list'],
+    queryFn: async () => {
+      const res = await completeApi.getList({ size: 100, page: 0 });
+      return parseArray<CompleteItem>(res.data);
+    },
+    enabled: !!user,
+  });
+
+  // Gateway: 전체 사용자 목록 조회 (등록자 이름 매핑용, 1회 호출로 효율적)
+  const { data: userListData } = useQuery({
+    queryKey: ['gateway', 'userList', 'internalizations'],
+    queryFn: async () => {
+      const res = await gatewayApi.getUserList({ size: 500 });
+      const raw = parseArray<{ userId?: string; userSid?: number; userName?: string; user_id?: string; user_name?: string }>(res.data);
+      return raw;
+    },
+    enabled: !!user && (completeData?.length ?? 0) > 0,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const userNameMap = useMemo(() => {
+    const map = new Map<string, string>();
+    userListData?.forEach((u) => {
+      const id = String(u.userId ?? u.user_id ?? u.userSid ?? '');
+      const name = String(u.userName ?? u.user_name ?? id);
+      if (id) {
+        map.set(id, name);
+        if (u.userId) map.set(String(u.userId), name);
+        if (u.user_id) map.set(String(u.user_id), name);
+        if (u.userSid != null) map.set(String(u.userSid), name);
+      }
+    });
+    return map;
+  }, [userListData]);
+
+  const getUserName = useCallback(
+    (id: string | number): string => {
+      if (id === '' || id == null) return '';
+      return userNameMap.get(String(id)) ?? String(id);
+    },
+    [userNameMap]
+  );
+
+  // 등록자 ID 추출 (API 필드명 차이 대응: userId, createdBy, reporterId, user_id, user.userId)
+  const getReporterId = (r: CompleteItem) =>
+    r.userId ?? r.createdBy ?? r.reporterId ?? r.user_id ?? r.created_by ?? r.reporter_id ?? r.user?.userId ?? r.user?.user_id ?? '';
+
+  // 완료된 티켓: API 우선, 없으면 로컬 (userId → userName)
+  // statusCode 20=COMPLETED(완료)만 표시
+  const closedTickets = useMemo(() => {
+    if (completeData?.length) {
+      return completeData
+        .filter((r) => r.statusCode === StatusCode.COMPLETED)
+        .map((r) => {
+          const reporterId = getReporterId(r);
+          const reporterName = r.user?.userName ?? r.user?.user_name ?? r.user_name ?? (getUserName(reporterId) || reporterId || '-');
+          return {
+        id: String(r.issueSid),
+        issueId: String(r.issueSid),
+        issueTitle: r.title,
+        issueDescription: r.shortDescription ?? '',
+        finalStatus: 'RESOLVED' as const,
+        closedDate: r.closedDate ?? r.createdAt,
+        source: (r.source ?? 'issue') as 'issue' | 'meeting',
+        priority: (r.priority === 3 ? 'URGENT' : r.priority === 2 ? 'HIGH' : r.priority === 1 ? 'MEDIUM' : 'LOW') as import('../types').Priority,
+        reporterId,
+        reporterName,
+        category: '',
+        createdAt: new Date(r.createdAt),
+      };
+        });
+    }
+    return contextClosedTickets;
+  }, [completeData, contextClosedTickets, getUserName]);
   const [filterStatus, setFilterStatus] = useState<'all' | IssueStatus>('all');
   const [filterSource, setFilterSource] = useState<'all' | 'issue' | 'meeting'>('all');
   const [searchTerm, setSearchTerm] = useState('');
@@ -176,7 +274,7 @@ const Internalizations: React.FC = () => {
           <div className="grid grid-cols-12 gap-4 px-4 md:px-6 py-3 md:py-4 text-xs md:text-sm font-semibold text-gray-600 uppercase tracking-wide">
             <div className="col-span-1 hidden md:block">번호</div>
             <div className="col-span-6 md:col-span-4">제목</div>
-            <div className="col-span-2 hidden lg:block">등록자</div>
+            <div className="col-span-2 hidden md:block">등록자</div>
             <div className="col-span-2 md:col-span-1">우선순위</div>
             <div className="col-span-2 md:col-span-1">출처</div>
             <div className="col-span-2 md:col-span-1">등록일</div>
@@ -213,6 +311,11 @@ const Internalizations: React.FC = () => {
                       <h3 className="text-xs md:text-sm font-semibold text-gray-800 hover:text-water-blue-600 transition-colors truncate">
                         {ticket.issueTitle}
                       </h3>
+                      {/* 모바일: 등록자 표시 (md 이상에서는 별도 컬럼으로 표시) */}
+                      <p className="text-xs text-gray-500 truncate mt-0.5 md:hidden flex items-center gap-1">
+                        <User className="w-3 h-3 text-gray-400 flex-shrink-0" />
+                        {ticket.reporterName || '-'}
+                      </p>
                       {ticket.issueDescription && (
                         <p className="text-xs text-gray-500 truncate mt-0.5 hidden lg:block">
                           {ticket.issueDescription}
@@ -223,10 +326,10 @@ const Internalizations: React.FC = () => {
                 </div>
 
                 {/* 등록자 */}
-                <div className="col-span-2 hidden lg:flex items-center">
+                <div className="col-span-2 hidden md:flex items-center">
                   <div className="flex items-center gap-1.5">
                     <User className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
-                    <span className="text-xs md:text-sm text-gray-700 truncate">{ticket.reporterName}</span>
+                    <span className="text-xs md:text-sm text-gray-700 truncate">{ticket.reporterName || ticket.reporterId || '-'}</span>
                   </div>
                 </div>
 

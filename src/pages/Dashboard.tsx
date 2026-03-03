@@ -1,17 +1,87 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { useApp } from '../context/AppContext';
-import { IssueStatus, RankLevel } from '../types';
+import { useUserNames } from '../lib/hooks/useUserNames';
+import { IssueStatus, statusCodeToStatus } from '../types';
 import { Droplets, FileText, Clock, CheckCircle2, TrendingUp, Calendar as CalendarIcon } from 'lucide-react';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { motion } from 'framer-motion';
 import Calendar from '../components/Calendar';
 import IssueDetailModal from '../components/IssueDetailModal';
+import { dashboardApi, issuesApi, meetingsApi, parseArray, parseObject } from '../lib/api/api';
 
 const Dashboard: React.FC = () => {
   const navigate = useNavigate();
-  const { issues, meetingAgendas, closedTickets, user } = useApp();
+  const { issues, user } = useApp();
+
+  const isDev = import.meta.env.DEV;
+
+  // API: /api/issues/dashboard/counts
+  const { data: countsData } = useQuery({
+    queryKey: ['dashboard', 'counts'],
+    queryFn: async () => {
+      const res = await dashboardApi.getCounts();
+      if (isDev) console.log('[Dashboard] counts raw:', res.data);
+      const raw = parseObject<{ inProgressCount?: number; myCount?: number; totalCount?: number; completedCount?: number; meetingCount?: number }>(res.data) ?? res.data ?? {};
+      const parsed = { inProgressCount: 0, myCount: 0, totalCount: 0, completedCount: 0, meetingCount: 0, ...raw };
+      if (isDev) console.log('[Dashboard] counts parsed:', parsed);
+      return parsed;
+    },
+    enabled: !!user,
+  });
+
+  // API: 이슈 목록 조회 후 권한 필터 적용하여 최근 이슈 4건 (내가 볼 수 있는 이슈만)
+  const { data: recentListData } = useQuery({
+    queryKey: ['issues', 'list'],
+    queryFn: async () => {
+      const res = await issuesApi.getList();
+      if (isDev) console.log('[Dashboard] recent list raw:', res.data);
+      return parseArray<{ issueSid: number; userId: string; title: string; statusCode: number | string; referenceIds?: string[]; createdAt: string }>(res.data);
+    },
+    enabled: !!user,
+  });
+
+  // API: /api/issues/dashboard/myissue (내가 참조된 이슈 5건)
+  const { data: myIssueData } = useQuery({
+    queryKey: ['dashboard', 'myissue'],
+    queryFn: async () => {
+      const res = await dashboardApi.getMyIssue();
+      if (isDev) console.log('[Dashboard] myissue raw:', res.data);
+      const parsed = parseArray<{ issueSid: number; title: string; createdAt: string; statusCode: number }>(res.data);
+      if (isDev) console.log('[Dashboard] myissue parsed:', parsed);
+      return parsed;
+    },
+    enabled: !!user,
+  });
+
+  // API: /api/issues/dashboard/raise (내가 제기한 이슈 1건)
+  const { data: raiseData } = useQuery({
+    queryKey: ['dashboard', 'raise'],
+    queryFn: async () => {
+      const res = await dashboardApi.getRaise();
+      if (isDev) console.log('[Dashboard] raise raw:', res.data);
+      const raw = parseObject<{ issueSid?: number; title?: string; statusCode?: number; createdAt?: string }>(res.data) ?? res.data;
+      const parsed = raw && (raw.issueSid != null || raw.title) ? raw : null;
+      if (isDev) console.log('[Dashboard] raise parsed:', parsed);
+      return parsed;
+    },
+    enabled: !!user,
+  });
+
+  // API: /api/issues/meetings (회의 안건 - GET)
+  const { data: meetingData } = useQuery({
+    queryKey: ['meetings', 'list'],
+    queryFn: async () => {
+      const res = await meetingsApi.getList();
+      if (isDev) console.log('[Dashboard] meeting raw:', res.data);
+      const parsed = parseArray<{ issueSid: number; title: string; meetingDate?: string; createdAt?: string; statusCode?: number }>(res.data).slice(0, 3);
+      if (isDev) console.log('[Dashboard] meeting parsed:', parsed);
+      return parsed;
+    },
+    enabled: !!user,
+  });
   const [selectedIssueId, setSelectedIssueId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -33,50 +103,123 @@ const Dashboard: React.FC = () => {
     issue.status !== IssueStatus.RESOLVED
   );
 
-  // 통계 계산 (보이는 이슈 기준)
-  // 진행 중인 티켓 통계 (회의 안건 제외)
-  const activeStats = {
-    total: visibleIssues.length,
-    pending: visibleIssues.filter(i => i.status === IssueStatus.PENDING).length,
-    inProgress: visibleIssues.filter(i => i.status === IssueStatus.IN_PROGRESS).length,
-    meeting: 0 // 회의 안건은 이슈 목록에서 제외되므로 0
+  // 최근 이슈 권한 필터 (총괄 관리자: 전체, 그 외: 생성자 또는 참조자만)
+  const canViewRecentIssue = (r: { userId?: string; referenceIds?: string[] }) => {
+    if (user?.role === 'super_admin') return true;
+    if (!user) return false;
+    return (
+      r.userId === user.id ||
+      r.userId === user.username ||
+      r.referenceIds?.some((id) => id === user.id || id === user.username) === true
+    );
   };
 
-  // 완료된 티켓 통계 (closedTickets 기준)
-  const completedStats = {
-    resolved: closedTickets.filter(t => t.finalStatus === IssueStatus.RESOLVED).length,
-    totalCompleted: closedTickets.length
-  };
+  // userId 목록 (API + 로컬 이슈에서 수집)
+  const userIds = useMemo(() => {
+    const ids = new Set<string>();
+    recentListData?.forEach((r) => {
+      r.userId && ids.add(r.userId);
+      r.referenceIds?.forEach((id) => id && ids.add(id));
+    });
+    visibleIssues.forEach((i) => {
+      i.reporterId && ids.add(i.reporterId);
+      i.assigneeId && ids.add(i.assigneeId);
+      i.cc?.forEach((c) => c.id && ids.add(c.id));
+    });
+    return Array.from(ids);
+  }, [recentListData, visibleIssues]);
 
-  // 전체 통계 (진행 중 + 완료)
+  const { getUserName } = useUserNames(userIds);
+
+  // 통계: API 데이터 우선 (cms-test), 없으면 로컬 데이터
+  const apiCounts = countsData ?? {
+    inProgressCount: 0,
+    myCount: 0,
+    totalCount: 0,
+    completedCount: 0,
+    meetingCount: 0,
+  };
+  const pendingCount = Math.max(0, apiCounts.totalCount - apiCounts.inProgressCount - apiCounts.meetingCount - apiCounts.completedCount);
+
   const stats = {
-    total: activeStats.total + completedStats.totalCompleted,
-    pending: activeStats.pending,
-    inProgress: activeStats.inProgress,
-    meeting: activeStats.meeting,
-    resolved: completedStats.resolved
+    total: apiCounts.totalCount,
+    pending: pendingCount,
+    inProgress: apiCounts.inProgressCount,
+    meeting: apiCounts.meetingCount,
+    resolved: apiCounts.completedCount,
   };
 
-  // 최근 이슈 (최근 4개, 긴급 우선 표시, 권한 체크 후)
-  const recentIssues = [...visibleIssues]
-    .sort((a, b) => {
-      // 긴급 이슈 우선, 그 다음 최신순
-      if (a.priority === 'URGENT' && b.priority !== 'URGENT' && a.status !== IssueStatus.RESOLVED) return -1;
-      if (b.priority === 'URGENT' && a.priority !== 'URGENT' && b.status !== IssueStatus.RESOLVED) return 1;
-      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-    })
-    .slice(0, 4);
+  // 최근 이슈: 이슈 목록 API에서 내가 볼 수 있는 이슈만 필터 후 최근 4건
+  const recentIssues = useMemo(() => {
+    if (recentListData?.length) {
+      const filtered = recentListData
+        .filter(canViewRecentIssue)
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .slice(0, 4);
+      return filtered.map((r) => ({
+        id: String(r.issueSid),
+        issueSid: r.issueSid,
+        title: r.title,
+        statusCode: r.statusCode,
+        status: statusCodeToStatus(r.statusCode),
+        userId: r.userId,
+        reporterName: getUserName(r.userId) || r.userId,
+        createdAt: r.createdAt,
+        description: '',
+        priority: 'MEDIUM' as const,
+      }));
+    }
+    return [...visibleIssues]
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, 4);
+  }, [recentListData, visibleIssues, getUserName, user]);
 
-  // 주간 회의 예정 안건
-  const upcomingMeetings = meetingAgendas.filter(a => a.status === 'pending').slice(0, 3);
+  // 주간 회의 예정 안건: /api/issues/meetings API 데이터 사용
+  const upcomingMeetings = meetingData?.length
+    ? meetingData.map((m) => ({
+        id: String(m.issueSid),
+        issueId: String(m.issueSid),
+        issueTitle: m.title,
+        status: 'pending' as const,
+        meetingDate: m.meetingDate ?? m.createdAt ?? new Date().toISOString(),
+      }))
+    : [];
 
-  // 사용자 관련 이슈 (완료된 티켓 제외)
-  const userReportedIssues = user ? issues.filter(i => 
-    i.reporterId === user.id && i.status !== IssueStatus.RESOLVED
-  ).slice(0, 5) : [];
-  const userAssignedIssues = user ? issues.filter(i => 
-    i.cc?.some(ccUser => ccUser.id === user.id) && i.status !== IssueStatus.RESOLVED
-  ).slice(0, 5) : [];
+  // 내가 제기한 이슈: API 우선(1건), 없으면 로컬
+  const userReportedIssues = raiseData && raiseData.issueSid != null
+    ? [{
+        id: String(raiseData.issueSid),
+        title: raiseData.title,
+        createdAt: raiseData.createdAt,
+        status: statusCodeToStatus(raiseData.statusCode),
+      }]
+    : user ? issues.filter(i => 
+        i.reporterId === user.id && i.status !== IssueStatus.RESOLVED
+      ).slice(0, 5) : [];
+
+  // 내가 참조된 이슈: API 우선, 없으면 로컬
+  const userAssignedIssues = myIssueData?.length
+    ? myIssueData.map((m) => ({
+        id: String(m.issueSid),
+        title: m.title,
+        createdAt: m.createdAt,
+        status: statusCodeToStatus(m.statusCode),
+      }))
+    : user ? issues.filter(i => 
+        i.cc?.some(ccUser => ccUser.id === user.id) && i.status !== IssueStatus.RESOLVED
+      ).slice(0, 5) : [];
+
+  // 대시보드 이슈 리스트 로깅 (DEV) - API 응답 변경 시 최종 매핑 결과 출력
+  useEffect(() => {
+    if (isDev && user && (countsData ?? recentListData ?? myIssueData ?? raiseData ?? meetingData)) {
+      console.log('[Dashboard] 이슈 리스트 매핑 결과:', {
+        recentIssues: { count: recentIssues.length, source: recentListData?.length ? 'API(권한필터)' : '로컬', items: recentIssues },
+        userAssignedIssues: { count: userAssignedIssues.length, source: myIssueData?.length ? 'API' : '로컬', items: userAssignedIssues },
+        userReportedIssues: { count: userReportedIssues.length, source: raiseData ? 'API' : '로컬', items: userReportedIssues },
+        upcomingMeetings: { count: upcomingMeetings.length, source: meetingData?.length ? 'API' : '로컬', items: upcomingMeetings },
+      });
+    }
+  }, [isDev, user, countsData, recentListData, myIssueData, raiseData, meetingData, recentIssues, userAssignedIssues, userReportedIssues, upcomingMeetings]);
 
   const getStatusColor = (status: IssueStatus) => {
     switch (status) {
@@ -152,8 +295,8 @@ const Dashboard: React.FC = () => {
                 </div>
               </div>
               <div className="w-full">
-                <h2 className="text-lg font-bold">K-SMARTPIA 이슈 티켓 매니지먼트 시스템</h2>
-                <p className="text-xs text-water-blue-100">Issue Ticket Management System</p>
+                <h2 className="text-lg font-bold">K-SMARTPIA 이슈 매니지먼트 시스템</h2>
+                <p className="text-xs text-water-blue-100">K-SMARTPIA Issue Management System</p>
               </div>
             </div>
           </motion.div>
@@ -207,7 +350,7 @@ const Dashboard: React.FC = () => {
             </div>
             <div 
               className="bg-white rounded-xl p-4 shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer"
-              onClick={() => navigate('/issues?status=RESOLVED')}
+              onClick={() => navigate('/internalizations')}
             >
               <div className="flex flex-col items-center">
                 <CheckCircle2 className="w-5 h-5 text-green-600 mb-2" />
@@ -295,14 +438,18 @@ const Dashboard: React.FC = () => {
             </div>
             <div className="p-4">
               <div className="space-y-3">
-                {recentIssues.map((issue) => {
+                {recentIssues.length === 0 ? (
+                  <p className="text-sm text-gray-500 text-center py-4">최근 이슈가 없습니다.</p>
+                ) : (
+                  recentIssues.map((issue) => {
                   const isUrgent = issue.priority === 'URGENT' && issue.status !== IssueStatus.RESOLVED;
+                  const status = issue.status;
                   return (
                     <div
                       key={issue.id}
                       className={`flex items-start space-x-3 p-3 rounded-lg transition-colors cursor-pointer ${
-                        isUrgent 
-                          ? 'bg-red-50 border border-red-200 hover:bg-red-100' 
+                        isUrgent
+                          ? 'bg-red-50 border border-red-200 hover:bg-red-100'
                           : 'hover:bg-gray-50'
                       }`}
                       onClick={(e) => {
@@ -327,19 +474,22 @@ const Dashboard: React.FC = () => {
                             )}
                           </h4>
                           <span
-                            className={`px-2 py-1 text-xs font-medium rounded-full border flex-shrink-0 ${getStatusColor(issue.status)}`}
+                            className={`px-2 py-1 text-xs font-medium rounded-full border flex-shrink-0 ${getStatusColor(status)}`}
                           >
-                            {getStatusText(issue.status)}
+                            {getStatusText(status)}
                           </span>
                         </div>
                         <p className="text-xs text-gray-500 mb-1">
                           {issue.reporterName} • {format(new Date(issue.createdAt), 'yyyy.MM.dd HH:mm', { locale: ko })}
                         </p>
-                        <p className="text-xs text-gray-600 line-clamp-1">{issue.description}</p>
+                        {issue.description && (
+                          <p className="text-xs text-gray-600 line-clamp-1">{issue.description}</p>
+                        )}
                       </div>
                     </div>
                   );
-                })}
+                })
+                )}
               </div>
             </div>
           </div>

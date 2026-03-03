@@ -1,9 +1,11 @@
 import React, { useState, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { File, Send, Paperclip, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import type { Issue, Opinion } from '../types';
 import { useApp } from '../context/AppContext';
+import { issuesApi } from '../lib/api/api';
 import {
   Dialog,
   DialogContent,
@@ -16,12 +18,16 @@ import {
 interface IssueCommentsProps {
   issue: Issue;
   user: { id: string; name: string } | null;
+  initialComments?: Opinion[]; // API 이슈 상세 조회 응답의 comments
   isReadOnly?: boolean; // 읽기 전용 모드 (완료된 티켓 등)
 }
 
-const IssueComments: React.FC<IssueCommentsProps> = ({ issue, user, isReadOnly = false }) => {
+const IssueComments: React.FC<IssueCommentsProps> = ({ issue, user, initialComments = [], isReadOnly = false }) => {
+  const queryClient = useQueryClient();
   const { addNotification, user: currentUser } = useApp();
-  const [comments, setComments] = useState<Opinion[]>([]);
+  const [pendingComments, setPendingComments] = useState<Opinion[]>([]);
+  // API comments + 낙관적 추가 댓글 (추가 후 refetch 완료 전까지)
+  const comments = [...initialComments, ...pendingComments];
   const [commentText, setCommentText] = useState('');
   const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -44,13 +50,14 @@ const IssueComments: React.FC<IssueCommentsProps> = ({ issue, user, isReadOnly =
     setAttachedFiles(prev => prev.filter((_, i) => i !== index));
   };
 
-  const handleSubmitComment = (e: React.FormEvent) => {
+  const handleSubmitComment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || (!commentText.trim() && attachedFiles.length === 0)) return;
-    
+    if (!user || !commentText.trim()) return;
+
+    const content = commentText.trim();
     const newComment: Opinion = {
       id: Date.now().toString(),
-      text: commentText.trim(),
+      text: content,
       authorId: user.id,
       authorName: user.name,
       createdAt: new Date(),
@@ -61,17 +68,27 @@ const IssueComments: React.FC<IssueCommentsProps> = ({ issue, user, isReadOnly =
         type: file.type
       }))
     };
-    
-    setComments(prev => [...prev, newComment]);
     setCommentText('');
     setAttachedFiles([]);
+    setPendingComments(prev => [...prev, newComment]);
+
+    try {
+      await issuesApi.addComment(issue.id, content);
+      await queryClient.invalidateQueries({ queryKey: ['issue', 'detail', issue.id] });
+      await queryClient.refetchQueries({ queryKey: ['issue', 'detail', issue.id] });
+      setPendingComments([]); // refetch 완료 후 제거 (API 응답에 반영됨)
+    } catch (err) {
+      console.error('댓글 등록 실패:', err);
+      setPendingComments(prev => prev.filter(c => c.id !== newComment.id));
+      alert('댓글 등록에 실패했습니다. 다시 시도해주세요.');
+      return;
+    }
 
     // 알림 전송: 티켓 참조자들에게 댓글 추가 알림
     const notifyUsers = [
-      issue.reporterId, // 생성자
-      ...(issue.cc || []).map(cc => cc.id) // 참조자들
-    ].filter(id => id !== user.id); // 작성자 제외
-
+      issue.reporterId,
+      ...(issue.cc || []).map(cc => cc.id)
+    ].filter(id => id !== user.id);
     notifyUsers.forEach(userId => {
       addNotification({
         type: 'OPINION_ADDED',
@@ -105,12 +122,23 @@ const IssueComments: React.FC<IssueCommentsProps> = ({ issue, user, isReadOnly =
     setShowDeleteModal(true);
   };
 
-  const handleDeleteConfirm = () => {
-    if (commentToDelete) {
-      setComments(prev => prev.filter(comment => comment.id !== commentToDelete));
-      setShowDeleteModal(false);
-      setCommentToDelete(null);
+  const handleDeleteConfirm = async () => {
+    if (!commentToDelete) return;
+    const isPending = pendingComments.some(c => c.id === commentToDelete);
+    if (isPending) {
+      setPendingComments(prev => prev.filter(c => c.id !== commentToDelete));
+    } else {
+      try {
+        await issuesApi.deleteComment(commentToDelete);
+        await queryClient.invalidateQueries({ queryKey: ['issue', 'detail', issue.id] });
+        await queryClient.refetchQueries({ queryKey: ['issue', 'detail', issue.id] });
+      } catch (err) {
+        console.error('댓글 삭제 실패:', err);
+        alert('댓글 삭제에 실패했습니다.');
+      }
     }
+    setShowDeleteModal(false);
+    setCommentToDelete(null);
   };
 
   const handleDeleteCancel = () => {

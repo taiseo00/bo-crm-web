@@ -1,7 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'react-toastify';
 import { useApp } from '../context/AppContext';
+import { issuesApi, parseArray } from '../lib/api/api';
 import { Priority, Rank } from '../types';
-import { Save, X, Upload, Link as LinkIcon, Paperclip, File } from 'lucide-react';
+
+interface CategoryItem {
+  code: number;
+  name: string;
+}
+import { Save, X, Upload, Link as LinkIcon, Paperclip, File, Loader2 } from 'lucide-react';
 import { AssigneeAssignment } from './AssigneeAssignment';
 import RelatedIssuesModal from './RelatedIssuesModal';
 import {
@@ -19,8 +27,15 @@ interface CreateIssueModalProps {
   onClose: () => void;
 }
 
+const priorityToCode = (p: Priority): number => {
+  const map: Record<Priority, number> = { [Priority.LOW]: 0, [Priority.MEDIUM]: 1, [Priority.HIGH]: 2, [Priority.URGENT]: 3 };
+  return map[p] ?? 1;
+};
+
 const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) => {
   const { user, addIssue, issues } = useApp();
+  const queryClient = useQueryClient();
+  const isClosingBySubmitRef = useRef(false);
 
   const [formData, setFormData] = useState({
     title: '',
@@ -35,16 +50,20 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
   const [selectedRelatedIssues, setSelectedRelatedIssues] = useState<string[]>([]);
   const [isAssigneeModalOpen, setIsAssigneeModalOpen] = useState(false);
   const [isRelatedIssuesModalOpen, setIsRelatedIssuesModalOpen] = useState(false);
+  const [categories, setCategories] = useState<CategoryItem[]>([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const categories = [
-    '설비관리',
-    '시스템개선',
-    '안전관리',
-    '품질관리',
-    '시설확충',
-    '데이터관리',
-    '기타'
-  ];
+  // 모달이 열릴 때 API에서 카테고리 조회
+  useEffect(() => {
+    if (isOpen) {
+      issuesApi.getCategories()
+        .then((res) => {
+          const data = parseArray<{ code: number; name: string }>(res?.data ?? []);
+          setCategories(data);
+        })
+        .catch(() => setCategories([]));
+    }
+  }, [isOpen]);
 
   // 모달이 닫힐 때 폼 초기화
   useEffect(() => {
@@ -61,6 +80,7 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
       setSelectedRelatedIssues([]);
       setIsAssigneeModalOpen(false);
       setIsRelatedIssuesModalOpen(false);
+      setIsSubmitting(false);
     }
   }, [isOpen]);
 
@@ -90,26 +110,55 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!validateForm() || !user) return;
 
-    if (!validateForm()) {
-      return;
+    setIsSubmitting(true);
+    try {
+      await issuesApi.register({
+        title: formData.title,
+        content: formData.description,
+        category: formData.category ? Number(formData.category) : (categories[0]?.code ?? 0),
+        priority: priorityToCode(formData.priority),
+        referenceIds: selectedCC.length > 0 ? selectedCC.map((c) => c.id) : undefined,
+      });
+      toast.success('이슈가 성공적으로 등록되었습니다.');
+      isClosingBySubmitRef.current = true;
+      onClose(); // 즉시 모달 닫기
+      queryClient.invalidateQueries({ queryKey: ['issues', 'list'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard', 'counts'] });
+      await queryClient.refetchQueries({ queryKey: ['issues', 'list'] });
+      await queryClient.refetchQueries({ queryKey: ['dashboard'] });
+      addIssue({
+        ...formData,
+        reporterId: user.id,
+        reporterName: user.name || '',
+        cc: selectedCC,
+        readLevel: Rank.SAWON,
+        relatedIssues: selectedRelatedIssues.length > 0 ? selectedRelatedIssues : undefined
+      });
+    } catch {
+      setIsSubmitting(false);
+      toast.error('이슈 등록에 실패했습니다. 다시 시도해주세요.');
+      addIssue({
+        ...formData,
+        reporterId: user.id,
+        reporterName: user.name || '',
+        cc: selectedCC,
+        readLevel: Rank.SAWON,
+        relatedIssues: selectedRelatedIssues.length > 0 ? selectedRelatedIssues : undefined
+      });
+      onClose();
     }
-
-    addIssue({
-      ...formData,
-      reporterId: user?.id || '',
-      reporterName: user?.name || '',
-      cc: selectedCC,
-      readLevel: Rank.SAWON,
-      relatedIssues: selectedRelatedIssues.length > 0 ? selectedRelatedIssues : undefined
-    });
-
-    onClose();
   };
 
   const handleCancel = () => {
+    if (isClosingBySubmitRef.current) {
+      isClosingBySubmitRef.current = false;
+      onClose();
+      return;
+    }
     if (formData.title || formData.description) {
       if (window.confirm('작성 중인 내용이 있습니다. 정말 취소하시겠습니까?')) {
         onClose();
@@ -120,7 +169,7 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={handleCancel}>
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) handleCancel(); }}>
       <DialogContent className="max-w-[95vw] md:max-w-5xl max-h-[95vh] md:max-h-[90vh] overflow-y-auto z-[10005] mx-2 md:mx-auto">
         <VisuallyHidden>
           <DialogTitle>새 이슈 등록</DialogTitle>
@@ -133,6 +182,19 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
             <h2 className="text-2xl font-bold text-gray-800">새 이슈 등록</h2>
             <p className="text-gray-600 mt-1">새로운 이슈를 등록하고 관리하세요.</p>
           </div>
+
+          {/* 등록 중 프로그레스바 */}
+          {isSubmitting && (
+            <div className="mb-6 space-y-2">
+              <div className="flex items-center gap-2 text-sm text-water-blue-600">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>이슈를 등록하고 있습니다...</span>
+              </div>
+              <div className="h-1.5 w-full bg-gray-200 rounded-full overflow-hidden">
+                <div className="h-full w-1/3 bg-water-blue-500 rounded-full animate-progress-indeterminate" />
+              </div>
+            </div>
+          )}
 
           {/* 폼 */}
           <form onSubmit={handleSubmit} className="space-y-6">
@@ -270,7 +332,7 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
                 >
                   <option value="">카테고리 선택</option>
                   {categories.map(cat => (
-                    <option key={cat} value={cat}>{cat}</option>
+                    <option key={cat.code} value={cat.code}>{cat.name}</option>
                   ))}
                 </select>
                 {errors.category && <p className="text-red-500 text-sm mt-1">{errors.category}</p>}
@@ -397,16 +459,22 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
               <button
                 type="button"
                 onClick={handleCancel}
-                className="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium"
+                disabled={isSubmitting}
+                className="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-transparent"
               >
                 취소
               </button>
               <button
                 type="submit"
-                className="flex items-center space-x-2 px-6 py-2 bg-water-blue-600 text-white rounded-lg hover:bg-water-blue-700 transition-colors font-medium"
+                disabled={isSubmitting}
+                className="flex items-center space-x-2 px-6 py-2 bg-water-blue-600 text-white rounded-lg hover:bg-water-blue-700 transition-colors font-medium disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:bg-water-blue-600"
               >
-                <Save className="w-4 h-4" />
-                <span>등록</span>
+                {isSubmitting ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Save className="w-4 h-4" />
+                )}
+                <span>{isSubmitting ? '등록 중...' : '등록'}</span>
               </button>
             </DialogFooter>
           </form>

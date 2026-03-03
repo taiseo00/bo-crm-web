@@ -1,7 +1,11 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApp } from '../context/AppContext';
+import { meetingsApi, parseArray } from '../lib/api/api';
+import { invalidateOnStatusChange } from '../lib/invalidateDashboard';
+import { useUserNames } from '../lib/hooks/useUserNames';
 import { Priority, IssueStatus, RankLevel } from '../types';
-import { Calendar as CalendarIcon, CheckCircle2, FileText, Clock, Search, Filter, ArrowUpDown, X, User, Paperclip, Link as LinkIcon, Tag, ExternalLink, ArrowLeft } from 'lucide-react';
+import { Calendar as CalendarIcon, CheckCircle2, FileText, Clock, Search, Filter, ArrowUpDown, X, User, Paperclip, Link as LinkIcon, ExternalLink, ArrowLeft } from 'lucide-react';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { getDaysSinceCreation } from '../utils/ticket';
@@ -23,7 +27,7 @@ const AgendaListItem: React.FC<{
   getPriorityColor: (priority: Priority) => string;
   getPriorityText: (priority: Priority) => string;
   index: number;
-}> = ({ ticket, isSelected, onClick, getPriorityColor, getPriorityText, index }) => {
+}> = ({ ticket, isSelected, onClick, getPriorityColor, getPriorityText }) => {
       return (
     <div
       onClick={onClick}
@@ -214,6 +218,7 @@ const DetailView: React.FC<{
 
 
 const MeetingAgendas: React.FC = () => {
+  const queryClient = useQueryClient();
   const { issues, updateIssueStatus, meetingAgendas, user } = useApp();
   const [showCompleteModal, setShowCompleteModal] = useState(false);
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
@@ -225,15 +230,19 @@ const MeetingAgendas: React.FC = () => {
   const [sortBy, setSortBy] = useState<'date' | 'priority' | 'title'>('date');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
-  // 권한 체크 함수: super_admin 또는 참조자 또는 대표급 이상만 조회 가능
+  // 권한 체크 함수: super_admin 또는 참조자 또는 작성자 또는 대표급 이상 조회 가능
   const canViewMeetingAgenda = (issue: any) => {
     if (!user) return false;
     
     // 총괄 관리자는 모든 티켓 조회 가능
     if (user.role === 'super_admin') return true;
     
+    // 작성자인지 확인
+    const isReporter = issue.reporterId === user.id || issue.reporterId === user.username;
+    if (isReporter) return true;
+    
     // 참조자인지 확인
-    const isReferenced = issue.cc?.some((ccUser: any) => ccUser.id === user.id);
+    const isReferenced = issue.cc?.some((ccUser: any) => ccUser.id === user.id || ccUser.id === user.username);
     if (isReferenced) return true;
     
     // 대표급 이상인지 확인 (DAEPIO = 10)
@@ -243,14 +252,57 @@ const MeetingAgendas: React.FC = () => {
     return false;
   };
 
-  // 회의 예정 상태의 티켓들만 필터링하고 권한 체크
+  // API: 회의 안건 조회
+  const { data: meetingsData } = useQuery({
+    queryKey: ['meetings', 'list'],
+    queryFn: async () => {
+      const res = await meetingsApi.getList();
+      return parseArray<{ issueSid: number; title: string; description?: string; statusCode: number; priority: number; userId: string; referenceIds?: string[]; createdAt: string; meetingDate?: string }>(res.data);
+    },
+    enabled: !!user,
+  });
+
+  const userIds = useMemo(() => {
+    const ids = new Set<string>();
+    meetingsData?.forEach((t) => {
+      t.userId && ids.add(t.userId);
+      t.referenceIds?.forEach((id) => id && ids.add(id));
+    });
+    issues.forEach((i) => {
+      i.reporterId && ids.add(i.reporterId);
+      i.cc?.forEach((c) => c.id && ids.add(c.id));
+    });
+    return Array.from(ids);
+  }, [meetingsData, issues]);
+
+  const { getUserName } = useUserNames(userIds);
+
+  // 회의 티켓: API 우선, 없으면 로컬(MEETING 상태 이슈) (userId → userName)
   const meetingTickets = useMemo(() => {
+    if (meetingsData?.length) {
+      return meetingsData
+        .filter((t) => !removedTicketIds.has(String(t.issueSid)))
+        .map((t) => ({
+          id: String(t.issueSid),
+          title: t.title,
+          description: t.description ?? '',
+          status: IssueStatus.MEETING,
+          priority: (t.priority === 3 ? 'URGENT' : t.priority === 2 ? 'HIGH' : t.priority === 1 ? 'MEDIUM' : 'LOW') as Priority,
+          reporterId: t.userId,
+          reporterName: getUserName(t.userId) || t.userId,
+          cc: (t.referenceIds ?? []).map((id) => ({ id, name: getUserName(id) || id })),
+          readLevel: 'SAWON' as const,
+          createdAt: new Date(t.createdAt),
+          updatedAt: new Date(t.createdAt),
+          category: '',
+        }));
+    }
     return issues.filter(issue => {
       if (removedTicketIds.has(issue.id)) return false;
       if (issue.status !== IssueStatus.MEETING) return false;
       return canViewMeetingAgenda(issue);
     });
-  }, [issues, removedTicketIds, user]);
+  }, [meetingsData, issues, removedTicketIds, user, getUserName]);
 
   // 검색 및 정렬된 목록
   const filteredAndSortedTickets = useMemo(() => {
@@ -319,26 +371,21 @@ const MeetingAgendas: React.FC = () => {
     }
   }, [filteredAndSortedTickets, selectedId, isNarrowViewport]);
 
-  const handleCompleteConfirm = () => {
-    if (!selectedTicketId) {
-      return;
-    }
-
+  const handleCompleteConfirm = async () => {
+    if (!selectedTicketId) return;
     const ticketId = selectedTicketId;
-    
-    // 모달 닫기
     setShowCompleteModal(false);
     setSelectedTicketId(null);
-    
-    // 상태 업데이트
-    updateIssueStatus(ticketId, IssueStatus.RESOLVED, '');
-    
-    // 목록에서 제거
-    setRemovedTicketIds(prev => new Set(prev).add(ticketId));
-    
-    // 선택 해제
-    if (selectedId === ticketId) {
-      setSelectedId(null);
+    try {
+      await meetingsApi.complete(ticketId);
+      setRemovedTicketIds(prev => new Set(prev).add(ticketId));
+      if (selectedId === ticketId) setSelectedId(null);
+      invalidateOnStatusChange(queryClient);
+    } catch {
+      updateIssueStatus(ticketId, IssueStatus.RESOLVED, '');
+      setRemovedTicketIds(prev => new Set(prev).add(ticketId));
+      if (selectedId === ticketId) setSelectedId(null);
+      invalidateOnStatusChange(queryClient);
     }
   };
 

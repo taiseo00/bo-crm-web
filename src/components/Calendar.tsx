@@ -1,9 +1,13 @@
 import React, { useState, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths, getDay } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { motion } from 'framer-motion';
 import type { Issue, User } from '../types';
+import { IssueStatus, Rank, statusCodeToStatus } from '../types';
+import { dashboardApi, parseArray } from '../lib/api/api';
+import type { CalendarStatsItem, CalendarIssueItem } from '../lib/api/types';
 import DateIssuesSlideModal from './DateIssuesSlideModal';
 
 interface CalendarProps {
@@ -11,23 +15,65 @@ interface CalendarProps {
   user: User | null;
 }
 
+const mapCalendarIssueToIssue = (item: CalendarIssueItem): Issue => ({
+  id: String(item.issueSid),
+  title: item.title,
+  description: item.description ?? '',
+  status: statusCodeToStatus(item.statusCode),
+  priority: 'MEDIUM',
+  reporterId: '',
+  reporterName: '',
+  readLevel: Rank.SAWON,
+  createdAt: new Date(item.createdAt),
+  updatedAt: new Date(item.createdAt),
+  category: '',
+});
+
 const Calendar: React.FC<CalendarProps> = ({ issues, user }) => {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [isSlideModalOpen, setIsSlideModalOpen] = useState(false);
   const today = new Date();
 
-  // 날짜별 이슈 개수 집계 (완료된 티켓 제외)
+  const yearMonth = format(currentDate, 'yyyy-MM');
+
+  // API: 월별 이슈 개수 조회
+  const { data: statsData } = useQuery({
+    queryKey: ['dashboard', 'calendar', 'stats', yearMonth],
+    queryFn: async () => {
+      const res = await dashboardApi.getCalendarStats(yearMonth);
+      return parseArray<CalendarStatsItem>(res.data);
+    },
+  });
+
+  // API: 일자 클릭 시 해당 날짜 이슈 상세 조회
+  const dateKey = selectedDate ? format(selectedDate, 'yyyy-MM-dd') : '';
+  const { data: calendarIssuesData, isFetching: isCalendarFetching } = useQuery({
+    queryKey: ['dashboard', 'calendar', dateKey],
+    queryFn: async () => {
+      const res = await dashboardApi.getCalendar(dateKey);
+      return parseArray<CalendarIssueItem>(res.data);
+    },
+    enabled: !!dateKey && isSlideModalOpen,
+  });
+
+  // 날짜별 이슈 개수: API 우선, 없으면 로컬 issues
   const issuesByDate = useMemo(() => {
+    if (statsData?.length) {
+      const countMap: Record<string, number> = {};
+      statsData.forEach((item) => {
+        countMap[item.date] = item.count;
+      });
+      return countMap;
+    }
     const countMap: Record<string, number> = {};
-    issues.forEach(issue => {
-      // 완료된 티켓은 제외
+    issues.forEach((issue) => {
       if (issue.status === 'RESOLVED') return;
       const dateKey = format(new Date(issue.createdAt), 'yyyy-MM-dd');
       countMap[dateKey] = (countMap[dateKey] || 0) + 1;
     });
     return countMap;
-  }, [issues]);
+  }, [statsData, issues]);
 
   // 현재 월의 시작일과 종료일
   const monthStart = startOfMonth(currentDate);
@@ -248,8 +294,20 @@ const Calendar: React.FC<CalendarProps> = ({ issues, user }) => {
           setSelectedDate(null);
         }}
         date={selectedDate}
-        issues={issues}
+        issues={
+          calendarIssuesData?.length
+            ? calendarIssuesData.map(mapCalendarIssueToIssue)
+            : selectedDate
+              ? issues.filter((issue) => {
+                  if (issue.status === 'RESOLVED') return false;
+                  const d = format(new Date(issue.createdAt), 'yyyy-MM-dd');
+                  return d === format(selectedDate, 'yyyy-MM-dd');
+                })
+              : []
+        }
         currentUser={user}
+        isLoading={!!dateKey && isSlideModalOpen && isCalendarFetching}
+        fromApi={!!calendarIssuesData}
       />
     </motion.div>
   );

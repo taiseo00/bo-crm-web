@@ -68,6 +68,10 @@ export default {
           '0%': { transform: 'translateX(0)' },
           '100%': { transform: 'translateX(-10px)' },
         },
+        'progress-indeterminate': {
+          '0%': { transform: 'translateX(-100%)' },
+          '100%': { transform: 'translateX(400%)' },
+        },
       },
       animation: {
         'fade-in': 'fade-in 0.2s ease-in-out',
@@ -78,6 +82,7 @@ export default {
         'slide-in-from-left': 'slide-in-from-left 0.2s ease-in-out',
         'slide-out-to-top': 'slide-out-to-top 0.2s ease-in-out',
         'slide-out-to-left': 'slide-out-to-left 0.2s ease-in-out',
+        'progress-indeterminate': 'progress-indeterminate 1.5s ease-in-out infinite',
       },
     },
   },

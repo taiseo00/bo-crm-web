@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { ToastContainer } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { AppProvider } from './context/AppContext';
@@ -36,7 +38,7 @@ const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     if (path === '/dashboard' || path === '/') return '대시보드';
     if (path === '/issues') return '이슈 목록';
     if (path === '/meetings') return '회의 안건';
-    if (path === '/internalizations') return '완료된 티켓';
+    if (path === '/internalizations') return '완료된 이슈';
     if (path.startsWith('/admin/users')) return '유저 관리';
     if (path.startsWith('/admin/site')) return '사이트 관리';
     return '대시보드';
@@ -55,6 +57,8 @@ const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
 function App() {
   return (
+    <>
+    <ToastContainer position="bottom-right" autoClose={5000} hideProgressBar={false} newestOnTop />
     <ReactQueryProvider>
       <Provider store={store}>
         <Router basename="/cms">
@@ -149,6 +153,7 @@ function App() {
         </Router>
       </Provider>
     </ReactQueryProvider>
+    </>
   );
 }
 

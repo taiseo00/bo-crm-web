@@ -40,7 +40,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onMobileClose }
       icon: Calendar
     },
     {
-      title: '완료된 티켓',
+      title: '완료된 이슈',
       path: '/internalizations',
       icon: Archive
     }
@@ -92,7 +92,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onMobileClose }
             </div>
             <div>
               <h1 className="text-lg font-bold">K-SMARTPIA</h1>
-              <p className="text-xs text-water-blue-300">TICKET MANAGEMENT SYSTEM</p>
+              <p className="text-xs text-water-blue-300">ISSUE MANAGEMENT SYSTEM</p>
             </div>
           </div>
           {onMobileClose && (

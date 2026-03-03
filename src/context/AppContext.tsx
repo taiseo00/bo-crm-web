@@ -1,7 +1,12 @@
 import React, { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import type { User, Issue, MeetingAgenda, Internalization, ClosedTicket, Notification, NotificationType } from '../types';
-import { Priority, IssueStatus, Rank } from '../types';
+import { IssueStatus, Rank } from '../types';
 import { loginApi } from '../lib/authApi';
+import { gatewayApi, parseOne } from '../lib/api/api';
+import { invalidateOnStatusChange } from '../lib/invalidateDashboard';
+import { toast } from 'react-toastify';
+import { subscribeNotificationSse, closeNotificationSse } from '../lib/notificationSse';
 
 interface AppContextType {
   // Auth
@@ -45,551 +50,42 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-// 더미 사용자 데이터
-const dummyUsers: User[] = [
-  {
-    id: '1',
-    username: 'super_admin',
-    name: '총괄 관리자',
-    email: 'super_admin@ksmartpia.co.kr',
-    department: '시스템 관리팀',
-    role: 'super_admin',
-    rank: 'SAWON'
-  },
-  {
-    id: '2',
-    username: 'admin',
-    name: '김대표',
-    email: 'admin@ksmartpia.co.kr',
-    department: '경영기획팀',
-    role: 'admin',
-    rank: 'DAEPIO'
-  },
-  {
-    id: '3',
-    username: 'isa',
-    name: '박이사',
-    email: 'isa@ksmartpia.co.kr',
-    department: '상하수도팀',
-    role: 'user',
-    rank: 'ISA'
-  },
-  {
-    id: '4',
-    username: 'sangmu',
-    name: '이상무',
-    email: 'sangmu@ksmartpia.co.kr',
-    department: '관리팀',
-    role: 'user',
-    rank: 'SANGMU'
-  },
-  {
-    id: '5',
-    username: 'bujang',
-    name: '정부장',
-    email: 'bujang@ksmartpia.co.kr',
-    department: '상하수도팀',
-    role: 'user',
-    rank: 'BUJANG'
-  },
-  {
-    id: '6',
-    username: 'chajang',
-    name: '최차장',
-    email: 'chajang@ksmartpia.co.kr',
-    department: '시설팀',
-    role: 'user',
-    rank: 'CHAJANG'
-  },
-  {
-    id: '7',
-    username: 'gwajang',
-    name: '한과장',
-    email: 'gwajang@ksmartpia.co.kr',
-    department: '시스템팀',
-    role: 'user',
-    rank: 'GWAJANG'
-  },
-  {
-    id: '8',
-    username: 'daeri',
-    name: '조대리',
-    email: 'daeri@ksmartpia.co.kr',
-    department: '상하수도팀',
-    role: 'user',
-    rank: 'DAERI'
-  },
-  {
-    id: '9',
-    username: 'juim',
-    name: '권주임',
-    email: 'juim@ksmartpia.co.kr',
-    department: '시설팀',
-    role: 'user',
-    rank: 'JUIM'
-  },
-  {
-    id: '10',
-    username: 'sawon',
-    name: '민사원',
-    email: 'sawon@ksmartpia.co.kr',
-    department: '상하수도팀',
-    role: 'user',
-    rank: 'SAWON'
-  },
-  {
-    id: '11',
-    username: 'sawon2',
-    name: '강사원',
-    email: 'sawon2@ksmartpia.co.kr',
-    department: '시설팀',
-    role: 'user',
-    rank: 'SAWON'
-  },
-  {
-    id: '12',
-    username: 'sawon3',
-    name: '윤사원',
-    email: 'sawon3@ksmartpia.co.kr',
-    department: '시스템팀',
-    role: 'user',
-    rank: 'SAWON'
-  },
-  {
-    id: '13',
-    username: 'gwajang2',
-    name: '서과장',
-    email: 'gwajang2@ksmartpia.co.kr',
-    department: '관리팀',
-    role: 'user',
-    rank: 'GWAJANG'
-  },
-  {
-    id: '14',
-    username: 'chajang2',
-    name: '송차장',
-    email: 'chajang2@ksmartpia.co.kr',
-    department: '상하수도팀',
-    role: 'user',
-    rank: 'CHAJANG'
-  },
-  {
-    id: '15',
-    username: 'bujang2',
-    name: '임부장',
-    email: 'bujang2@ksmartpia.co.kr',
-    department: '시설팀',
-    role: 'user',
-    rank: 'BUJANG'
-  },
-  {
-    id: '16',
-    username: 'sangmu2',
-    name: '오상무',
-    email: 'sangmu2@ksmartpia.co.kr',
-    department: '시스템팀',
-    role: 'user',
-    rank: 'SANGMU'
-  }
-];
+// 더미 데이터 제거 - API 데이터만 사용
+const EMPTY_USERS: User[] = [];
 
-// 더미 이슈 데이터
-const dummyIssues: Issue[] = [
-  {
-    id: '1',
-    title: '상수도관 누수 감지 시스템 개선',
-    description: '현재 사용 중인 감지 시스템의 센서 민감도가 낮아 누수 조기 탐지가 어렵습니다. 고민감도 센서로 교체 필요.',
-    status: IssueStatus.IN_PROGRESS,
-    priority: Priority.HIGH,
-    reporterId: '8',
-    reporterName: '조대리',
-    assigneeId: '8',
-    assigneeName: '조대리',
-    cc: [
-      { id: '5', name: '정부장' },
-      { id: '6', name: '최차장' }
-    ],
-    readLevel: 'DAERI',
-    createdAt: new Date('2026-01-07'),
-    updatedAt: new Date('2026-01-08'),
-    category: '설비관리',
-    attachments: [
-      { id: 'att1', name: '누수감지시스템_현황보고서.pdf', size: 2048576, type: 'application/pdf' },
-      { id: 'att2', name: '센서_사양서.xlsx', size: 512000, type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
-    ]
-  },
-  {
-    id: '2',
-    title: '주요 지역 수질 모니터링 보고서 자동화',
-    description: '현재 수질 데이터를 엑셀로 매일 수동 입력하고 있습니다. 시스템과 연동하여 자동화가 필요합니다.',
-    status: IssueStatus.MEETING,
-    priority: Priority.MEDIUM,
-    reporterId: '6',
-    reporterName: '한과장',
-    assigneeId: '6',
-    assigneeName: '한과장',
-    cc: [
-      { id: '5', name: '정부장' },
-      { id: '3', name: '박이사' }
-    ],
-    readLevel: 'GWAJANG',
-    createdAt: new Date('2026-01-05'),
-    updatedAt: new Date('2026-01-10'),
-    meetingDate: new Date('2026-01-12'),
-    category: '시스템개선',
-    attachments: [
-      { id: 'att3', name: '수질모니터링_데이터샘플.xlsx', size: 1024000, type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
-      { id: 'att4', name: '시스템연동_제안서.docx', size: 1536000, type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }
-    ]
-  },
-  {
-    id: '3',
-    title: '하수처리장 악취 제거 시설 추가',
-    description: '인근 주민들의 민원이 증가하고 있습니다. 추가적인 악취 제거 시설 설치가 필요합니다.',
-    status: IssueStatus.PENDING,
-    priority: Priority.URGENT,
-    reporterId: '9',
-    reporterName: '권주임',
-    assigneeId: '6',
-    assigneeName: '최차장',
-    cc: [
-      { id: '6', name: '최차장' },
-      { id: '5', name: '정부장' },
-      { id: '4', name: '이상무' }
-    ],
-    readLevel: 'JUIM',
-    createdAt: new Date('2026-01-12'),
-    updatedAt: new Date('2026-01-12'),
-    category: '시설확충'
-  },
-  {
-    id: '4',
-    title: '관로 노후화 데이터베이스 구축',
-    description: '전국 배수관망의 노후도를 체계적으로 관리할 수 있는 DB 구축이 필요합니다.',
-    status: IssueStatus.RESOLVED,
-    priority: Priority.MEDIUM,
-    reporterId: '6',
-    reporterName: '한과장',
-    assigneeId: '6',
-    assigneeName: '한과장',
-    cc: [
-      { id: '3', name: '박이사' }
-    ],
-    readLevel: 'GWAJANG',
-    createdAt: new Date('2026-01-01'),
-    updatedAt: new Date('2026-01-09'),
-    resolvedDate: new Date('2026-01-09'),
-    category: '데이터관리'
-  },
-  {
-    id: '5',
-    title: '펌프실 소음 저감 공사',
-    description: '펌프실에서 발생하는 소음이 인근 주민에게 불편을 주고 있습니다. 방음 시설 설치가 필요합니다.',
-    status: IssueStatus.IN_PROGRESS,
-    priority: Priority.HIGH,
-    reporterId: '11',
-    reporterName: '강사원',
-    assigneeId: '6',
-    assigneeName: '최차장',
-    cc: [
-      { id: '15', name: '임부장' },
-      { id: '9', name: '권주임' }
-    ],
-    readLevel: 'SAWON',
-    createdAt: new Date('2026-01-10'),
-    updatedAt: new Date('2026-01-11'),
-    category: '시설확충',
-    attachments: [
-      { id: 'att5', name: '소음측정_보고서.pdf', size: 1536000, type: 'application/pdf' }
-    ]
-  },
-  {
-    id: '6',
-    title: '모바일 앱 사용자 인증 시스템 개선',
-    description: '현재 모바일 앱의 인증 방식이 불편하여 사용자 불만이 증가하고 있습니다. 생체인증 기능 추가 검토가 필요합니다.',
-    status: IssueStatus.PENDING,
-    priority: Priority.MEDIUM,
-    reporterId: '11',
-    reporterName: '윤사원',
-    assigneeId: '6',
-    assigneeName: '한과장',
-    cc: [
-      { id: '15', name: '오상무' },
-      { id: '2', name: '박이사' }
-    ],
-    readLevel: 'SAWON',
-    createdAt: new Date('2026-01-11'),
-    updatedAt: new Date('2026-01-11'),
-    category: '시스템개선'
-  },
-  {
-    id: '7',
-    title: '정수장 전력 사용량 모니터링 시스템 도입',
-    description: '전력 사용량을 실시간으로 모니터링하여 비용 절감을 위한 시스템 도입이 필요합니다.',
-    status: IssueStatus.IN_PROGRESS,
-    priority: Priority.MEDIUM,
-    reporterId: '12',
-    reporterName: '서과장',
-    assigneeId: '12',
-    assigneeName: '서과장',
-    cc: [
-      { id: '3', name: '이상무' },
-      { id: '1', name: '김대표' }
-    ],
-    readLevel: 'GWAJANG',
-    createdAt: new Date('2026-01-08'),
-    updatedAt: new Date('2026-01-12'),
-    category: '시스템개선',
-    attachments: [
-      { id: 'att6', name: '전력모니터링_제안서.pdf', size: 2560000, type: 'application/pdf' },
-      { id: 'att7', name: '비용분석.xlsx', size: 768000, type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
-    ]
-  },
-  {
-    id: '8',
-    title: '하수관 막힘 예방 정기 점검 체계 수립',
-    description: '하수관 막힘 사고를 사전에 예방하기 위한 정기 점검 체계를 수립해야 합니다.',
-    status: IssueStatus.PENDING,
-    priority: Priority.LOW,
-    reporterId: '9',
-    reporterName: '민사원',
-    assigneeId: '13',
-    assigneeName: '송차장',
-    cc: [
-      { id: '4', name: '정부장' },
-      { id: '7', name: '조대리' }
-    ],
-    readLevel: 'SAWON',
-    createdAt: new Date('2026-01-13'),
-    updatedAt: new Date('2026-01-13'),
-    category: '설비관리'
-  },
-  {
-    id: '9',
-    title: '급수압 불균형 해소 방안',
-    description: '일부 지역에서 급수압이 불안정하여 주민 불만이 있습니다. 압력 조절 밸브 교체 및 배관 개선이 필요합니다.',
-    status: IssueStatus.IN_PROGRESS,
-    priority: Priority.HIGH,
-    reporterId: '13',
-    reporterName: '송차장',
-    assigneeId: '13',
-    assigneeName: '송차장',
-    cc: [
-      { id: '4', name: '정부장' },
-      { id: '2', name: '박이사' },
-      { id: '9', name: '민사원' }
-    ],
-    readLevel: 'CHAJANG',
-    createdAt: new Date('2026-01-06'),
-    updatedAt: new Date('2026-01-12'),
-    category: '설비관리',
-    attachments: [
-      { id: 'att8', name: '급수압_측정데이터.xlsx', size: 512000, type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
-    ]
-  },
-  {
-    id: '10',
-    title: '재해 대응 매뉴얼 개정',
-    description: '기존 재해 대응 매뉴얼이 최신 상황을 반영하지 못하고 있습니다. 개정 작업이 필요합니다.',
-    status: IssueStatus.RESOLVED,
-    priority: Priority.MEDIUM,
-    reporterId: '3',
-    reporterName: '이상무',
-    assigneeId: '3',
-    assigneeName: '이상무',
-    cc: [
-      { id: '1', name: '김대표' },
-      { id: '12', name: '서과장' }
-    ],
-    readLevel: 'SANGMU',
-    createdAt: new Date('2025-12-28'),
-    updatedAt: new Date('2026-01-05'),
-    resolvedDate: new Date('2026-01-05'),
-    category: '기타'
-  },
-  {
-    id: '11',
-    title: '수질 검사 자동화 장비 도입',
-    description: '수질 검사를 자동화하여 검사 시간을 단축하고 정확도를 높이기 위한 장비 도입이 필요합니다.',
-    status: IssueStatus.MEETING,
-    priority: Priority.MEDIUM,
-    reporterId: '2',
-    reporterName: '박이사',
-    assigneeId: '2',
-    assigneeName: '박이사',
-    cc: [
-      { id: '1', name: '김대표' },
-      { id: '6', name: '한과장' },
-      { id: '11', name: '윤사원' }
-    ],
-    readLevel: 'ISA',
-    createdAt: new Date('2026-01-09'),
-    updatedAt: new Date('2026-01-11'),
-    meetingDate: new Date('2026-01-15'),
-    category: '시설확충',
-    attachments: [
-      { id: 'att9', name: '장비_사양서.pdf', size: 3072000, type: 'application/pdf' },
-      { id: 'att10', name: '비용견적서.xlsx', size: 1024000, type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
-    ]
-  },
-  {
-    id: '12',
-    title: '시민 신고 앱 기능 개선',
-    description: '시민들이 사용하는 신고 앱의 UI/UX 개선 및 신고 처리 현황 조회 기능 추가가 필요합니다.',
-    status: IssueStatus.PENDING,
-    priority: Priority.MEDIUM,
-    reporterId: '15',
-    reporterName: '오상무',
-    assigneeId: '11',
-    assigneeName: '윤사원',
-    cc: [
-      { id: '6', name: '한과장' },
-      { id: '1', name: '김대표' }
-    ],
-    readLevel: 'SANGMU',
-    createdAt: new Date('2026-01-14'),
-    updatedAt: new Date('2026-01-14'),
-    category: '시스템개선'
-  },
-  {
-    id: '13',
-    title: '정수장 필터 교체 주기 최적화',
-    description: '현재 필터 교체 주기가 비효율적입니다. 사용량과 수질 데이터를 분석하여 최적의 교체 주기를 수립해야 합니다.',
-    status: IssueStatus.IN_PROGRESS,
-    priority: Priority.LOW,
-    reporterId: '14',
-    reporterName: '임부장',
-    assigneeId: '14',
-    assigneeName: '임부장',
-    cc: [
-      { id: '5', name: '최차장' },
-      { id: '10', name: '강사원' }
-    ],
-    readLevel: 'BUJANG',
-    createdAt: new Date('2026-01-04'),
-    updatedAt: new Date('2026-01-11'),
-    category: '설비관리',
-    attachments: [
-      { id: 'att11', name: '필터_사용량_분석.xlsx', size: 640000, type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
-    ]
-  },
-  {
-    id: '14',
-    title: '직원 안전 교육 프로그램 개편',
-    description: '현장 작업 직원들의 안전 의식을 높이기 위한 교육 프로그램을 개편해야 합니다.',
-    status: IssueStatus.RESOLVED,
-    priority: Priority.MEDIUM,
-    reporterId: '1',
-    reporterName: '김대표',
-    assigneeId: '3',
-    assigneeName: '이상무',
-    cc: [
-      { id: '12', name: '서과장' },
-      { id: '14', name: '임부장' }
-    ],
-    readLevel: 'DAEPIO',
-    createdAt: new Date('2025-12-30'),
-    updatedAt: new Date('2026-01-08'),
-    resolvedDate: new Date('2026-01-08'),
-    category: '기타'
-  },
-  {
-    id: '15',
-    title: '데이터 백업 시스템 이중화',
-    description: '현재 단일 백업 시스템으로는 위험합니다. 이중화를 통한 데이터 보안 강화가 필요합니다.',
-    status: IssueStatus.PENDING,
-    priority: Priority.HIGH,
-    reporterId: '6',
-    reporterName: '한과장',
-    assigneeId: '6',
-    assigneeName: '한과장',
-    cc: [
-      { id: '15', name: '오상무' },
-      { id: '1', name: '김대표' },
-      { id: '11', name: '윤사원' }
-    ],
-    readLevel: 'GWAJANG',
-    createdAt: new Date('2026-01-15'),
-    updatedAt: new Date('2026-01-15'),
-    category: '시스템개선'
-  }
-];
-
-// 더미 회의 안건 데이터
-const dummyMeetingAgendas: MeetingAgenda[] = [
-  {
-    id: '1',
-    issueId: '2',
-    issueTitle: '주요 지역 수질 모니터링 보고서 자동화',
-    status: 'pending',
-    meetingDate: new Date('2026-01-12')
-  },
-  {
-    id: '2',
-    issueId: '11',
-    issueTitle: '수질 검사 자동화 장비 도입',
-    status: 'pending',
-    meetingDate: new Date('2026-01-15')
-  }
-];
-
-// 더미 내재화 데이터
-const dummyInternalizations: Internalization[] = [
-  {
-    id: '1',
-    issueId: '4',
-    issueTitle: '관로 노후화 데이터베이스 구축',
-    reviewDate: new Date('2026-01-10'),
-    reviewerId: '1',
-    reviewerName: '김대표',
-    status: 'approved',
-    reason: '전국적으로 확대 적용 가능한 우수 사례'
-  },
-  {
-    id: '2',
-    issueId: '10',
-    issueTitle: '재해 대응 매뉴얼 개정',
-    reviewDate: new Date('2026-01-06'),
-    reviewerId: '1',
-    reviewerName: '김대표',
-    status: 'approved',
-    reason: '실무에 바로 적용 가능한 개선 사항'
-  },
-  {
-    id: '3',
-    issueId: '14',
-    issueTitle: '직원 안전 교육 프로그램 개편',
-    reviewDate: new Date('2026-01-09'),
-    reviewerId: '2',
-    reviewerName: '박이사',
-    status: 'approved',
-    reason: '다른 부서에도 참고할 만한 우수 사례'
-  }
-];
+// 더미 이슈 데이터 제거
+const EMPTY_ISSUES: Issue[] = [];
+const EMPTY_MEETING_AGENDAS: MeetingAgenda[] = [];
+const EMPTY_INTERNALIZATIONS: Internalization[] = [];
 
 interface AppProviderProps {
   children: ReactNode;
 }
 
 export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<User | null>(null);
-  const [issues, setIssues] = useState<Issue[]>(dummyIssues);
-  const [meetingAgendas, setMeetingAgendas] = useState<MeetingAgenda[]>(dummyMeetingAgendas);
-  const [internalizations, setInternalizations] = useState<Internalization[]>(dummyInternalizations);
+  const [issues, setIssues] = useState<Issue[]>(EMPTY_ISSUES);
+  const [meetingAgendas, setMeetingAgendas] = useState<MeetingAgenda[]>(EMPTY_MEETING_AGENDAS);
+  const [internalizations, setInternalizations] = useState<Internalization[]>(EMPTY_INTERNALIZATIONS);
   const [closedTickets, setClosedTickets] = useState<ClosedTicket[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
 
   // 세션 복구
   useEffect(() => {
     const savedUser = localStorage.getItem('user');
-    if (savedUser) {
-      const parsedUser = JSON.parse(savedUser);
-      setUser(parsedUser);
+    if (savedUser && savedUser !== 'undefined') {
+      try {
+        const parsedUser = JSON.parse(savedUser);
+        setUser(parsedUser);
+      } catch {
+        localStorage.removeItem('user');
+      }
     }
     
     // 알림 복구
     const savedNotifications = localStorage.getItem('notifications');
-    if (savedNotifications) {
+    if (savedNotifications && savedNotifications !== 'undefined') {
       try {
         const parsed = JSON.parse(savedNotifications);
         setNotifications(parsed.map((n: any) => ({
@@ -680,15 +176,44 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
   const login = async (username: string, password: string): Promise<boolean> => {
     try {
       const res = await loginApi(username, password);
-      const user = res.user;
-      const token = res.token ?? res.accessToken;
+      const token = res.accessToken;
+      if (!token) return false;
+
+      localStorage.setItem('token', token);
+
+      // /gateway/sis-api-op/user/list 호출하여 userName으로 프로필 매핑
+      let user: User = {
+        id: username,
+        username,
+        name: res.userName || username,
+        email: '',
+        department: '',
+        role: 'user',
+        rank: 'SAWON',
+      };
+
+      try {
+        const userRes = await gatewayApi.getUserByUserId(username);
+        const found = parseOne<{ userSid?: number; userId?: string; userName?: string; company?: string; position?: string; email?: string; role?: string }>(userRes.data);
+        if (found && String(found.userId ?? '').trim() === (username ?? '').trim()) {
+          const roleMap: Record<string, User['role']> = { 작업자: 'user', 관리자: 'admin', 총괄관리자: 'super_admin', 게스트: 'guest' };
+          const rankMap: Record<string, User['rank']> = { 사원: 'SAWON', 주임: 'JUIM', 대리: 'DAERI', 과장: 'GWAJANG', 차장: 'CHAJANG', 부장: 'BUJANG', 상무: 'SANGMU', 이사: 'ISA', 실장: 'SILJANG', 대표: 'DAEPIO' };
+          user = {
+            id: String(found.userId ?? username),
+            username: String(found.userId ?? username),
+            name: String(found.userName ?? res.userName ?? username),
+            email: String(found.email ?? '').replace(/^-$/, ''),
+            department: String(found.company ?? '').replace(/^-$/, ''),
+            role: roleMap[found.role ?? ''] ?? 'user',
+            rank: rankMap[found.position ?? ''] ?? 'SAWON',
+          };
+        }
+      } catch {
+        // user/list 실패 시 기본 user 유지
+      }
 
       setUser(user);
       localStorage.setItem('user', JSON.stringify(user));
-      if (token) {
-        localStorage.setItem('token', token);
-      }
-      // 데모용: 비밀번호 변경 시 현재 비밀번호 검증을 위해 저장 (실서비스에서는 제거)
       if (password) {
         localStorage.setItem(`itm_password_${user.id}`, password);
       }
@@ -699,9 +224,12 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
   };
 
   const logout = () => {
+    closeNotificationSse();
     setUser(null);
     localStorage.removeItem('user');
     localStorage.removeItem('token');
+    localStorage.removeItem('refreshToken');
+    window.location.href = '/cms/login';
   };
 
   const addIssue = (issueData: Omit<Issue, 'id' | 'createdAt' | 'updatedAt' | 'status' | 'cc' | 'readLevel'> & { cc?: Array<{ id: string; name: string }>; readLevel: Rank }) => {
@@ -1012,7 +540,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     });
 
     // 이메일 알림 전송 (연동된 이메일이 있는 경우)
-    const targetUser = dummyUsers.find(u => u.id === notificationData.userId);
+    const targetUser = EMPTY_USERS.find(u => u.id === notificationData.userId);
     if (targetUser?.linkedEmail) {
       sendEmailNotification(
         targetUser.linkedEmail,
@@ -1023,6 +551,37 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
       });
     }
   };
+
+  // SSE 알림 구독 (로그인 시) - I006_IFD_002, I006_IFD_003
+  useEffect(() => {
+    if (!user) {
+      closeNotificationSse();
+      return;
+    }
+    const token = localStorage.getItem('token');
+    if (!token) return;
+
+    const unsubscribe = subscribeNotificationSse(token, (data) => {
+      // I006_IFD_001 수신: notificationSid, notificationTitle, message, timestamp, description, issueTitle
+      const p = data as { notificationTitle?: string; message?: string; issueTitle?: string; notificationSid?: string };
+      if (p?.notificationTitle || p?.message) {
+        addNotification({
+          type: 'TICKET_CREATED',
+          title: p.notificationTitle ?? '알림',
+          message: p.message ?? '',
+          issueId: p.notificationSid,
+          issueTitle: p.issueTitle,
+          userId: user.id,
+        });
+        // 우하단 Toastify 알림 - message만 표시 (예: "이슈 [test]가 완료 되었습니다.")
+        const toastMsg = p.message ?? p.notificationTitle ?? '알림';
+        toast.info(toastMsg, { position: 'bottom-right' });
+        // 대시보드 및 관련 데이터 갱신
+        invalidateOnStatusChange(queryClient);
+      }
+    });
+    return unsubscribe;
+  }, [user?.id]);
 
   const markNotificationAsRead = (notificationId: string) => {
     setNotifications(prev => {
@@ -1043,12 +602,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
   };
 
   const updateUserLinkedEmail = (userId: string, email: string) => {
-    // 사용자 목록 업데이트
-    const updatedUsers = dummyUsers.map(u => 
-      u.id === userId ? { ...u, linkedEmail: email } : u
-    );
-    
-    // 현재 사용자도 업데이트
+    // 현재 사용자 업데이트
     if (user && user.id === userId) {
       const updatedUser = { ...user, linkedEmail: email };
       setUser(updatedUser);
@@ -1102,7 +656,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     <AppContext.Provider
       value={{
         user,
-        users: dummyUsers,
+        users: EMPTY_USERS,
         login,
         logout,
         isAuthenticated: !!user,

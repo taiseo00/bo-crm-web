@@ -1,0 +1,61 @@
+/**
+ * 이슈 API - 인터페이스 정의서 I002, I003
+ */
+
+import { apiClient } from './index';
+
+export const issuesApi = {
+  /** I002_IFD_001 - 모든 이슈 조회 */
+  getList: () => apiClient.get('issues/list'),
+
+  /** I002_IFD_002 - 이슈 검색 */
+  search: (keyword: string) => apiClient.get('issues/search', { params: { keyword } }),
+
+  /** I003_IFD_001 - 이슈 상세 조회 */
+  getDetail: (issueSid: number | string) => apiClient.get(`issues/${issueSid}`),
+
+  /** I003_IFD_002 - 이슈 수정 */
+  update: (issueSid: number | string, data: { title?: string; description?: string; category?: number; priority?: number }) =>
+    apiClient.put(`issues/update/${issueSid}`, data),
+
+  /** I003_IFD_003 - 회의 안건 등록 (첨언 선택) */
+  setMeeting: (issueSid: number | string, data?: { advice?: string }) =>
+    apiClient.patch(`issues/${issueSid}/meeting`, { advice: data?.advice ?? '' }),
+
+  /** I003_IFD_004 - 이슈 삭제 */
+  delete: (issueSid: number | string) => apiClient.delete(`issues/delete/${issueSid}`),
+
+  /** I003_IFD_005 - 댓글 등록 POST /api/comments/{id}/add */
+  addComment: (issueSid: number | string, content: string) =>
+    apiClient.post(`comments/${issueSid}/add`, { content }),
+
+  /** I003_IFD_006 - 댓글 삭제 (commentSid로 삭제) */
+  deleteComment: (commentSid: number | string) => apiClient.delete(`comments/${commentSid}`),
+
+  /** I003_IFD_007 - 프로세스 진행 (이슈제기→처리중→완료) */
+  /** statusCode: 0=CREATED, 10=PROCESSING, 11=SCHEDULED, 20=COMPLETED */
+  transition: (issueSid: number | string, statusCode: number = 10) =>
+    apiClient.patch(`issues/${issueSid}/transition`, { statusCode }),
+
+  /** I003_IFD_008 - 프로세스 되돌리기 (처리중→이슈제기) */
+  rollback: (issueSid: number | string) => apiClient.patch(`issues/${issueSid}/rollback`),
+
+  /** I003_IFD_009 - 완료 처리 (처리중→완료) PATCH /api/issues/{id}/complete */
+  complete: (issueSid: number | string, data?: { reason?: string }) =>
+    apiClient.patch(`issues/${issueSid}/complete`, data ?? {}),
+
+  /** I003_IFD_010 - 이슈 등록
+   * 요청: { title, content, category, priority, referenceIds? }
+   * 응답: { sid, message }
+   */
+  register: (data: {
+    title: string;
+    content: string;
+    category: number;
+    priority: number;
+    referenceIds?: string[];
+  }) => apiClient.post('issues/register', data),
+
+  /** I003_IFD_013 - 카테고리 조회 */
+  getCategories: () => apiClient.get('issues/categories'),
+};
