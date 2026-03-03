@@ -32,7 +32,7 @@ const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const getPageTitle = () => {
-    const path = window.location.pathname.replace('/ksp-itm-web', '') || '/dashboard';
+    const path = window.location.pathname.replace('/cms', '') || '/dashboard';
     if (path === '/dashboard' || path === '/') return '대시보드';
     if (path === '/issues') return '이슈 목록';
     if (path === '/meetings') return '회의 안건';
@@ -57,7 +57,7 @@ function App() {
   return (
     <ReactQueryProvider>
       <Provider store={store}>
-        <Router basename="/ksp-itm-web">
+        <Router basename="/cms">
           <AppProvider>
             <Routes>
               {/* 로그인 페이지 */}

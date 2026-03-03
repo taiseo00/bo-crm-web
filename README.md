@@ -1,6 +1,6 @@
-# K-SMARTPIA 이슈 티켓 매니지먼트 (ksp-itm-web)
+# CMS
 
-케이스마트피아 내부용 **이슈(티켓) 관리 시스템** 프론트엔드입니다. 이슈 생성·배정·상태 관리, 주간 회의 안건, 완료 티켓 내재화, 알림 기능을 제공합니다.
+**이슈(티켓) 관리 시스템** 프론트엔드입니다. 이슈 생성·배정·상태 관리, 주간 회의 안건, 완료 티켓 내재화, 알림 기능을 제공합니다.
 
 ---
 
@@ -33,8 +33,8 @@
 ### 설치
 
 ```bash
-git clone https://github.com/gusals072/ksp-itm-web.git
-cd ksp-itm-web
+git clone https://github.com/gusals072/bo-cms-web.git
+cd bo-cms-web
 npm install
 ```
 
@@ -44,7 +44,7 @@ npm install
 npm run dev
 ```
 
-브라우저에서 **http://localhost:5173/ksp-itm-web/** 로 접속합니다.
+브라우저에서 **http://localhost:5173/cms/** 로 접속합니다.
 
 ### 빌드
 
@@ -52,7 +52,7 @@ npm run dev
 npm run build
 ```
 
-`dist/` 폴더에 프로덕션 빌드가 생성됩니다. 배포 시 서버에서 `/ksp-itm-web/` 경로로 이 빌드 결과를 서빙하면 됩니다.
+`dist/` 폴더에 프로덕션 빌드가 생성됩니다. 배포 시 서버에서 `/cms/` 경로로 이 빌드 결과를 서빙하면 됩니다.
 
 ### 기타 명령어
 
@@ -66,8 +66,14 @@ npm run build
 
 ## API 연동 (개발 환경)
 
-개발 서버 실행 시 `/api` 요청은 **http://localhost:8080** 으로 프록시됩니다. 백엔드 서버를 8080 포트에서 띄우면 API 연동이 가능합니다.  
-실제 백엔드 연동은 `src/lib/mutations.ts`의 `apiCall`을 구현한 뒤 사용하면 됩니다.
+개발 서버 실행 시 `/api` 요청은 **http://localhost:8080** 으로 프록시됩니다. 백엔드 서버를 8080 포트에서 띄우면 API 연동이 가능합니다.
+
+### 로그인 API
+
+- **엔드포인트**: `POST /auth/login` (프록시 후 `http://localhost:8080/auth/login`)
+- **요청**: `{ username: string, password: string }`
+- **응답**: `{ user: User, token?: string }` 또는 `{ user: User, accessToken?: string }`
+- 토큰이 있으면 `Authorization: Bearer {token}` 헤더로 이후 API 요청에 자동 첨부됩니다.
 
 ---
 
@@ -91,10 +97,10 @@ src/
 ## 배포 (GitHub Pages)
 
 `main` 브랜치에 푸시하면 GitHub Actions로 빌드 후 **GitHub Pages**에 자동 배포됩니다.  
-배포 URL은 `https://gusals072.github.io/ksp-itm-web/` 형태입니다. (Repository → Settings → Pages에서 확인)
+배포 URL은 `https://gusals072.github.io/bo-cms-web/` 형태입니다. (Repository → Settings → Pages에서 확인)
 
 ---
 
 ## 문의
 
-버그·기능 제안은 [GitHub Issues](https://github.com/gusals072/ksp-itm-web/issues)를 이용해 주세요.
+버그·기능 제안은 [GitHub Issues](https://github.com/gusals072/bo-cms-web/issues)를 이용해 주세요.

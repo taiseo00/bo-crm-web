@@ -156,42 +156,7 @@ const LoginPage: React.FC = () => {
           </motion.button>
         </form>
 
-        {/* 테스트 계정 정보 */}
-        <motion.div
-          className="mt-8 p-4 bg-gray-50 rounded-lg"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.9, duration: 0.4 }}
-        >
-          <p className="text-xs text-gray-500 font-medium mb-3">테스트 계정 (비밀번호: 모두 1234)</p>
-          <motion.div
-            className="grid grid-cols-2 gap-2 text-xs text-gray-600"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 1, duration: 0.4 }}
-          >
-            {[
-              'admin (김대표)',
-              'isa (박이사)',
-              'sangmu (이상무)',
-              'bujang (정부장)',
-              'chajang (최차장)',
-              'gwajang (한과장)',
-              'daeri (조대리)',
-              'juim (권주임)',
-              'sawon (민사원)'
-            ].map((account, index) => (
-              <motion.p
-                key={account}
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 1 + index * 0.05, duration: 0.3 }}
-              >
-                • {account}
-              </motion.p>
-            ))}
-          </motion.div>
-        </motion.div>
+       
       </motion.div>
     </motion.div>
   );

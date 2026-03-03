@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
 import type { User, Issue, MeetingAgenda, Internalization, ClosedTicket, Notification, NotificationType } from '../types';
 import { Priority, IssueStatus, Rank } from '../types';
+import { loginApi } from '../lib/authApi';
 
 interface AppContextType {
   // Auth
@@ -677,24 +678,30 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
   }, []);
 
   const login = async (username: string, password: string): Promise<boolean> => {
-    // 실제 백엔드 연동 시 API 호출
-    // 현재는 더미 데이터 사용
-    const foundUser = dummyUsers.find(u => u.username === username);
-    if (foundUser) {
-      setUser(foundUser);
-      localStorage.setItem('user', JSON.stringify(foundUser));
+    try {
+      const res = await loginApi(username, password);
+      const user = res.user;
+      const token = res.token ?? res.accessToken;
+
+      setUser(user);
+      localStorage.setItem('user', JSON.stringify(user));
+      if (token) {
+        localStorage.setItem('token', token);
+      }
       // 데모용: 비밀번호 변경 시 현재 비밀번호 검증을 위해 저장 (실서비스에서는 제거)
       if (password) {
-        localStorage.setItem(`itm_password_${foundUser.id}`, password);
+        localStorage.setItem(`itm_password_${user.id}`, password);
       }
       return true;
+    } catch {
+      return false;
     }
-    return false;
   };
 
   const logout = () => {
     setUser(null);
     localStorage.removeItem('user');
+    localStorage.removeItem('token');
   };
 
   const addIssue = (issueData: Omit<Issue, 'id' | 'createdAt' | 'updatedAt' | 'status' | 'cc' | 'readLevel'> & { cc?: Array<{ id: string; name: string }>; readLevel: Rank }) => {

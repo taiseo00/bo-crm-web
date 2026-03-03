@@ -1,10 +1,11 @@
 {
-  "name": "ksmartpiabackoffice",
+  "name": "cms",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "proxy": "node proxy-server.cjs",
     "build": "vite build",
     "build:check": "tsc -b && vite build",
     "lint": "eslint .",
