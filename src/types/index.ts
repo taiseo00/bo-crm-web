@@ -141,6 +141,8 @@ export interface User {
   department: string;
   role: UserRole;
   rank: Rank;
+  position?: string; // API position 필드 (직급 표시용, sis-api-op/user/list)
+  userSid?: number; // API용 사용자 PK (gateway user update 등)
   linkedEmail?: string; // 연동된 사내 메일 (mailplug)
 }
 

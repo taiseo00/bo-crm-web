@@ -25,7 +25,7 @@ const server = http.createServer((req, res) => {
   const url = new URL(targetUrl);
   const isHttps = url.protocol === 'https:';
   const lib = isHttps ? https : http;
-  const isPost = req.method === 'POST';
+  const hasBody = ['POST', 'PUT', 'PATCH'].includes(req.method);
 
   const doProxy = (body) => {
     const options = {
@@ -38,7 +38,7 @@ const server = http.createServer((req, res) => {
         ...(req.headers.authorization && { Authorization: req.headers.authorization }),
       },
     };
-    if (isPost && body?.length) {
+    if (body?.length) {
       options.headers['Content-Length'] = body.length;
     }
 
@@ -53,13 +53,13 @@ const server = http.createServer((req, res) => {
       res.end(JSON.stringify({ error: err.message }));
     });
 
-    if (isPost && body?.length) {
+    if (body?.length) {
       proxyReq.write(body);
     }
     proxyReq.end();
   };
 
-  if (isPost) {
+  if (hasBody) {
     const chunks = [];
     req.on('data', (chunk) => chunks.push(chunk));
     req.on('end', () => doProxy(Buffer.concat(chunks)));

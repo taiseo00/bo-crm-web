@@ -7,6 +7,8 @@ interface EmailVerificationModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentEmail?: string;
+  /** 등록 완료 버튼 클릭 시 실행 (이메일 입력 후 API 호출로 바로 연동) */
+  onSendVerificationEmail?: (email: string) => Promise<void>;
   onVerify: (email: string, verificationCode: string) => Promise<boolean>;
 }
 
@@ -14,6 +16,7 @@ const EmailVerificationModal: React.FC<EmailVerificationModalProps> = ({
   isOpen,
   onClose,
   currentEmail,
+  onSendVerificationEmail,
   onVerify
 }) => {
   const [step, setStep] = useState<'email' | 'verify'>('email');
@@ -45,19 +48,39 @@ const EmailVerificationModal: React.FC<EmailVerificationModalProps> = ({
 
     setIsLoading(true);
     try {
-      // TODO: 백엔드 API 호출 - 인증 이메일 전송
-      // 임시로 시뮬레이션
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
-      // 실제로는 백엔드에서 인증 코드를 이메일로 전송
-      // 여기서는 임시로 콘솔에 출력 (개발용)
-      const mockCode = Math.floor(100000 + Math.random() * 900000).toString();
-      console.log(`[개발용] 인증 코드: ${mockCode} (실제로는 ${email}로 전송됨)`);
-      
-      setStep('verify');
-      setSuccess(false);
+      // 등록 완료 버튼 클릭 시 메소드 실행 (API 호출로 바로 연동)
+      if (onSendVerificationEmail) {
+        await onSendVerificationEmail(email);
+      }
+      // [임시] 코드 입력 단계 비활성화 - onSendVerificationEmail 성공 시 바로 연동 완료
+      if (onSendVerificationEmail) {
+        setStep('verify');
+        setSuccess(true);
+        setTimeout(() => {
+          onClose();
+          setStep('email');
+          setVerificationCode('');
+          setError(null);
+          setSuccess(false);
+        }, 1500);
+      } else {
+        const result = await onVerify(email, '000000');
+        if (result) {
+          setStep('verify');
+          setSuccess(true);
+          setTimeout(() => {
+            onClose();
+            setStep('email');
+            setVerificationCode('');
+            setError(null);
+            setSuccess(false);
+          }, 1500);
+        } else {
+          setError('이메일 연동에 실패했습니다. 다시 시도해주세요.');
+        }
+      }
     } catch (err) {
-      setError('인증 이메일 전송에 실패했습니다. 다시 시도해주세요.');
+      setError('이메일 연동에 실패했습니다. 다시 시도해주세요.');
     } finally {
       setIsLoading(false);
     }
@@ -184,12 +207,12 @@ const EmailVerificationModal: React.FC<EmailVerificationModalProps> = ({
                   {isLoading ? (
                     <>
                       <Loader className="w-4 h-4 animate-spin" />
-                      <span>전송 중...</span>
+                      <span>등록 중...</span>
                     </>
                   ) : (
                     <>
-                      <Mail className="w-4 h-4" />
-                      <span>인증 이메일 전송</span>
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>등록 완료</span>
                     </>
                   )}
                 </button>
@@ -216,6 +239,7 @@ const EmailVerificationModal: React.FC<EmailVerificationModalProps> = ({
                 </motion.div>
               ) : (
                 <>
+                  {/* [임시 주석] 코드 입력 부분 - 이메일 입력 후 바로 연동 완료 처리로 대체
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       인증 코드
@@ -237,6 +261,7 @@ const EmailVerificationModal: React.FC<EmailVerificationModalProps> = ({
                       {email}로 전송된 인증 코드를 입력해주세요.
                     </p>
                   </div>
+                  */}
 
                   {error && (
                     <motion.div

@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { Bell, Menu } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { useApp } from '../context/AppContext';
-import { IssueStatus } from '../types';
 import NotificationSlideModal from './NotificationSlideModal';
 import ProfileSlideModal from './ProfileSlideModal';
 import { useNavigate } from 'react-router-dom';
+import { dashboardApi, parseObject } from '../lib/api/api';
 
 interface HeaderProps {
   title: string;
@@ -15,7 +16,6 @@ const Header: React.FC<HeaderProps> = ({ title, onMenuClick }) => {
   const navigate = useNavigate();
   const { 
     user, 
-    issues, 
     notifications, 
     markNotificationAsRead,
     markAllNotificationsAsRead,
@@ -24,14 +24,22 @@ const Header: React.FC<HeaderProps> = ({ title, onMenuClick }) => {
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showNotificationModal, setShowNotificationModal] = useState(false);
 
+  // GET /api/issues/dashboard/counts 사용
+  const { data: countsData } = useQuery({
+    queryKey: ['dashboard', 'counts'],
+    queryFn: async () => {
+      const res = await dashboardApi.getCounts();
+      const raw = parseObject<{ inProgressCount?: number; myCount?: number; totalCount?: number; completedCount?: number; meetingCount?: number }>(res.data) ?? res.data ?? {};
+      return { inProgressCount: 0, myCount: 0, totalCount: 0, completedCount: 0, meetingCount: 0, ...raw };
+    },
+    enabled: !!user,
+  });
 
-
-  // 사용자 통계 계산
-  const userStats = user ? {
-    reported: issues.filter(i => i.reporterId === user.id).length,
-    assigned: issues.filter(i => i.assigneeId === user.id).length,
-    inProgress: issues.filter(i => (i.reporterId === user.id || i.assigneeId === user.id) && i.status === IssueStatus.IN_PROGRESS).length,
-    resolved: issues.filter(i => (i.reporterId === user.id || i.assigneeId === user.id) && i.status === IssueStatus.RESOLVED).length
+  const userStats = user && countsData ? {
+    reported: countsData.myCount ?? 0,
+    meeting: countsData.meetingCount ?? 0,
+    inProgress: countsData.inProgressCount ?? 0,
+    resolved: countsData.completedCount ?? 0,
   } : null;
 
   const getRoleText = (role: string) => {

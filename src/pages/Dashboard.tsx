@@ -298,8 +298,9 @@ const Dashboard: React.FC = () => {
                 </div>
               </div>
               <div className="w-full">
-                <h2 className="text-lg font-bold">K-SMARTPIA 이슈 매니지먼트 시스템</h2>
-                <p className="text-xs text-water-blue-100">K-SMARTPIA Issue Management System</p>
+              <h2 className="text-lg font-bold">K-SMARTPIA</h2>
+              <h2 className="text-lg font-bold">이슈 매니지먼트 시스템</h2>
+              <p className="text-xs text-water-blue-100">K-SMARTPIA Issue Management System</p>
               </div>
             </div>
           </motion.div>

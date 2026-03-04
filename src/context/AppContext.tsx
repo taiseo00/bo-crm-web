@@ -43,7 +43,7 @@ interface AppContextType {
   addNotification: (notification: Omit<Notification, 'id' | 'createdAt' | 'read'>) => void;
   markNotificationAsRead: (notificationId: string) => void;
   markAllNotificationsAsRead: () => void;
-  updateUserLinkedEmail: (userId: string, email: string) => void;
+  updateUserLinkedEmail: (userId: string, email: string) => Promise<void>;
   updatePassword: (userId: string, currentPassword: string, newPassword: string) => Promise<{ success: boolean; message?: string }>;
   sendEmailNotification: (to: string, subject: string, body: string) => Promise<void>;
 }
@@ -206,6 +206,8 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
             department: String(found.company ?? '').replace(/^-$/, ''),
             role: roleMap[found.role ?? ''] ?? 'user',
             rank: rankMap[found.position ?? ''] ?? 'SAWON',
+            position: found.position ? String(found.position) : undefined,
+            userSid: found.userSid,
           };
         }
       } catch {
@@ -596,16 +598,25 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     });
   };
 
-  const updateUserLinkedEmail = (userId: string, email: string) => {
-    // 현재 사용자 업데이트
-    if (user && user.id === userId) {
+  const updateUserLinkedEmail = async (userId: string, email: string) => {
+    if (!user || user.id !== userId) return;
+    const userSid = user.userSid;
+    if (userSid == null) {
+      console.warn('[이메일 연동] userSid가 없어 로컬만 업데이트합니다.');
       const updatedUser = { ...user, linkedEmail: email };
       setUser(updatedUser);
       localStorage.setItem('user', JSON.stringify(updatedUser));
+      return;
     }
-    
-    // TODO: 백엔드 API 호출로 실제 사용자 데이터 업데이트
-    console.log(`[임시] 사용자 ${userId}의 이메일이 ${email}로 연동되었습니다.`);
+    try {
+      await gatewayApi.updateUser(userSid, { email });
+      const updatedUser = { ...user, linkedEmail: email };
+      setUser(updatedUser);
+      localStorage.setItem('user', JSON.stringify(updatedUser));
+    } catch (err) {
+      console.error('[이메일 연동] API 호출 실패:', err);
+      throw err;
+    }
   };
 
   const updatePassword = async (

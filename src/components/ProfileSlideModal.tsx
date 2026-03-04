@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { X, User, Mail, Building, Shield, Camera, Upload, Image as ImageIcon, Link2, Lock } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { User as UserType, IssueStatus } from '../types';
+import { RankLabel } from '../types';
 import { useApp } from '../context/AppContext';
 import EmailVerificationModal from './EmailVerificationModal';
 import PasswordChangeModal from './PasswordChangeModal';
@@ -12,7 +13,7 @@ interface ProfileSlideModalProps {
   user: UserType | null;
   userStats: {
     reported: number;
-    assigned: number;
+    meeting: number;
     inProgress: number;
     resolved: number;
   } | null;
@@ -219,8 +220,8 @@ const ProfileSlideModal: React.FC<ProfileSlideModalProps> = ({
                   <div className="flex items-center space-x-3">
                     <Shield className="w-5 h-5 text-water-blue-600 flex-shrink-0" />
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs text-gray-500">권한</p>
-                      <p className="text-sm font-medium text-gray-800">{getRoleText(user.role)}</p>
+                      <p className="text-xs text-gray-500">직급</p>
+                      <p className="text-sm font-medium text-gray-800">{user.position ?? RankLabel[user.rank]}</p>
                     </div>
                   </div>
                 </div>
@@ -236,8 +237,8 @@ const ProfileSlideModal: React.FC<ProfileSlideModalProps> = ({
                       <p className="text-xs text-gray-500 mt-1">이슈 제기</p>
                     </div>
                     <div className="text-center p-4 bg-water-teal-50 rounded-lg">
-                      <p className="text-2xl font-bold text-water-teal-700">{userStats.assigned}</p>
-                      <p className="text-xs text-gray-500 mt-1">담당 이슈</p>
+                      <p className="text-2xl font-bold text-water-teal-700">{userStats.meeting}</p>
+                      <p className="text-xs text-gray-500 mt-1">회의 예정</p>
                     </div>
                     <div className="text-center p-4 bg-yellow-50 rounded-lg">
                       <p className="text-2xl font-bold text-yellow-700">{userStats.inProgress}</p>
@@ -364,13 +365,21 @@ const ProfileSlideModal: React.FC<ProfileSlideModalProps> = ({
           isOpen={showEmailVerificationModal}
           onClose={() => setShowEmailVerificationModal(false)}
           currentEmail={user.linkedEmail}
+          onSendVerificationEmail={async (email: string) => {
+            await onUpdateLinkedEmail(user.id, email);
+          }}
           onVerify={async (email: string, verificationCode: string) => {
             // TODO: 백엔드 API 호출 - 인증 코드 검증
             await new Promise(resolve => setTimeout(resolve, 1000));
+            // [임시] 코드 입력 비활성화 시 '000000'으로 호출됨
             const isValid = verificationCode.length === 6;
             if (isValid) {
-              onUpdateLinkedEmail(user.id, email);
-              return true;
+              try {
+                await onUpdateLinkedEmail(user.id, email);
+                return true;
+              } catch {
+                return false;
+              }
             }
             return false;
           }}

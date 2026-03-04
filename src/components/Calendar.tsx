@@ -1,11 +1,11 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths, getDay } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { motion } from 'framer-motion';
 import type { Issue, User } from '../types';
-import { IssueStatus, Rank, statusCodeToStatus } from '../types';
+import { Rank, statusCodeToStatus } from '../types';
 import { dashboardApi, parseArray } from '../lib/api/api';
 import type { CalendarStatsItem, CalendarIssueItem } from '../lib/api/types';
 import DateIssuesSlideModal from './DateIssuesSlideModal';
@@ -29,11 +29,28 @@ const mapCalendarIssueToIssue = (item: CalendarIssueItem): Issue => ({
   category: '',
 });
 
+const CALENDAR_WIDTH_THRESHOLD = 420; // 이 값 미만이면 개수 대신 점만 표시
+
 const Calendar: React.FC<CalendarProps> = ({ issues, user }) => {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [isSlideModalOpen, setIsSlideModalOpen] = useState(false);
+  const [showCount, setShowCount] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
   const today = new Date();
+
+  // 캘린더 컨테이너 너비에 따라 개수/점 표시 전환
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        setShowCount(entry.contentRect.width >= CALENDAR_WIDTH_THRESHOLD);
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const yearMonth = format(currentDate, 'yyyy-MM');
 
@@ -148,12 +165,13 @@ const Calendar: React.FC<CalendarProps> = ({ issues, user }) => {
   const weekDays = ['일', '월', '화', '수', '목', '금', '토'];
 
   return (
-    <motion.div
-      className="bg-white rounded-xl shadow-sm border border-gray-100 flex flex-col"
-      initial={{ opacity: 0, scale: 0.95 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.3 }}
-    >
+    <div ref={containerRef} className="min-w-0">
+      <motion.div
+        className="bg-white rounded-xl shadow-sm border border-gray-100 flex flex-col min-w-0"
+        initial={{ opacity: 0, scale: 0.95 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.3 }}
+      >
       {/* 헤더 */}
       <div className="p-4 border-b border-gray-100">
         <div className="flex items-center justify-between mb-2">
@@ -216,7 +234,7 @@ const Calendar: React.FC<CalendarProps> = ({ issues, user }) => {
             <motion.div
               key={date.toISOString()}
               className={`
-                aspect-square p-1 border-r border-b border-gray-100
+                aspect-square p-1 border-r border-b border-gray-100 min-w-0 overflow-hidden
                 ${!isCurrentMonth ? 'bg-gray-50' : 'bg-white'}
                 ${weekend && isCurrentMonth && !isToday ? 'bg-gray-50/50' : ''}
                 ${isToday ? 'bg-water-blue-100 ring-2 ring-water-blue-400 ring-offset-1 shadow-md' : ''}
@@ -249,40 +267,63 @@ const Calendar: React.FC<CalendarProps> = ({ issues, user }) => {
                 </span>
               )}
 
-              {/* 이슈 개수 배지 */}
+              {/* 이슈 표시: 컨테이너가 좁으면 점만, 넓으면 개수 배지 */}
               {issueCount > 0 && (
-                <motion.span
-                  className={`
-                    ${getCountColor(issueCount)}
-                    text-xs font-bold px-1.5 py-0.5 rounded-full min-w-[20px] text-center
-                  `}
-                  initial={{ scale: 0 }}
-                  animate={{ scale: 1 }}
-                  transition={{ delay: index * 0.01 + 0.1 }}
-                >
-                  {issueCount}개
-                </motion.span>
+                <>
+                  {!showCount && (
+                    <span
+                      className={`
+                        w-2 h-2 rounded-full flex-shrink-0
+                        ${issueCount <= 2 ? 'bg-blue-500' : issueCount <= 5 ? 'bg-orange-500' : 'bg-red-500'}
+                      `}
+                      aria-label={`이슈 ${issueCount}개`}
+                    />
+                  )}
+                  {showCount && (
+                    <motion.span
+                      className={`
+                        inline-flex items-center justify-center
+                        ${getCountColor(issueCount)}
+                        text-xs font-bold px-1.5 py-0.5 rounded-full min-w-0 max-w-full
+                      `}
+                      initial={{ scale: 0 }}
+                      animate={{ scale: 1 }}
+                      transition={{ delay: index * 0.01 + 0.1 }}
+                    >
+                      <span className="truncate">{issueCount}개</span>
+                    </motion.span>
+                  )}
+                </>
               )}
             </motion.div>
           );
         })}
       </div>
 
-      {/* 범례 */}
+      {/* 범례: 컨테이너가 좁으면 점만, 넓으면 개수별 색상 */}
       <div className="p-3 border-t border-gray-100 bg-gray-50">
-        <div className="flex items-center justify-center gap-4 text-xs">
-          <div className="flex items-center gap-1">
-            <span className="w-4 h-4 rounded-full bg-blue-100"></span>
-            <span className="text-gray-600">1-2개</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <span className="w-4 h-4 rounded-full bg-orange-100"></span>
-            <span className="text-gray-600">3-5개</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <span className="w-4 h-4 rounded-full bg-red-100"></span>
-            <span className="text-gray-600">6개 이상</span>
-          </div>
+        <div className="flex items-center justify-center gap-4 text-xs flex-wrap">
+          {!showCount && (
+            <div className="flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-water-blue-500"></span>
+            </div>
+          )}
+          {showCount && (
+            <>
+              <div className="flex items-center gap-1">
+                <span className="w-4 h-4 rounded-full bg-blue-100"></span>
+                <span className="text-gray-600">1-2개</span>
+              </div>
+              <div className="flex items-center gap-1">
+                <span className="w-4 h-4 rounded-full bg-orange-100"></span>
+                <span className="text-gray-600">3-5개</span>
+              </div>
+              <div className="flex items-center gap-1">
+                <span className="w-4 h-4 rounded-full bg-red-100"></span>
+                <span className="text-gray-600">6개 이상</span>
+              </div>
+            </>
+          )}
         </div>
       </div>
 
@@ -309,7 +350,8 @@ const Calendar: React.FC<CalendarProps> = ({ issues, user }) => {
         isLoading={!!dateKey && isSlideModalOpen && isCalendarFetching}
         fromApi={!!calendarIssuesData}
       />
-    </motion.div>
+      </motion.div>
+    </div>
   );
 };
 
