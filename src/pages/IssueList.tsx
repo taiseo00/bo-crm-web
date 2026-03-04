@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useApp } from '../context/AppContext';
-import { IssueStatus, Priority, statusCodeToStatus, type Issue } from '../types';
+import { IssueStatus, Priority, statusCodeToStatus, getIssueStatusLabel, type Issue } from '../types';
 import { issuesApi, parseArray } from '../lib/api/api';
 import { useUserNames } from '../lib/hooks/useUserNames';
 import { Search, Plus, User as UserIcon, Calendar, AlertCircle, Clock, Filter, X, SlidersHorizontal, ChevronDown, ChevronUp } from 'lucide-react';
@@ -70,7 +70,7 @@ const IssueList: React.FC = () => {
         readLevel: 'SAWON' as const,
         createdAt: new Date(r.createdAt),
         updatedAt: new Date(r.createdAt),
-        reopened: r.reopen ?? false,
+        reopened: !!r.reopen,
         category: '',
       })) as Issue[];
     }
@@ -124,8 +124,9 @@ const IssueList: React.FC = () => {
       return sortOrder === 'asc' ? comparison : -comparison;
     });
 
-  const getStatusColor = (status: IssueStatus) => {
-    switch (status) {
+  const getStatusColor = (status: IssueStatus | number) => {
+    const normalized = typeof status === 'number' ? statusCodeToStatus(status) : status;
+    switch (normalized) {
       case IssueStatus.PENDING:
         return 'bg-gray-100 text-gray-800 border-gray-300';
       case IssueStatus.IN_PROGRESS:
@@ -139,22 +140,7 @@ const IssueList: React.FC = () => {
     }
   };
 
-  const getStatusText = (status: IssueStatus | string) => {
-    switch (status) {
-      case IssueStatus.PENDING:
-        return '이슈 제기';
-      case IssueStatus.IN_PROGRESS:
-        return '처리 중';
-      case IssueStatus.MEETING:
-        return '회의 예정';
-      case IssueStatus.RESOLVED:
-        return '완료됨';
-      case 'reopened':
-        return '재오픈';
-      default:
-        return status;
-    }
-  };
+  const getStatusText = (status: IssueStatus | string | number) => getIssueStatusLabel(status);
 
   const getPriorityColor = (priority: Priority) => {
     switch (priority) {
@@ -550,7 +536,7 @@ const IssueList: React.FC = () => {
                 <div className="flex items-start justify-between gap-2 mb-2">
                   <span className="text-xs font-mono text-gray-500">#{issue.id}</span>
                   <div className="flex items-center gap-1.5 flex-shrink-0">
-                    {issue.reopened && (
+                    {!!issue.reopened && (
                       <span className="px-1.5 py-0.5 text-xs font-medium rounded-full bg-orange-100 text-orange-800">재오픈</span>
                     )}
                     <span className={`px-2 py-0.5 text-xs font-medium rounded-full border ${getStatusColor(issue.status)}`}>
@@ -642,7 +628,7 @@ const IssueList: React.FC = () => {
                   </div>
                 </div>
                 <div className="col-span-2 flex items-center gap-2">
-                  {issue.reopened && (
+                  {!!issue.reopened && (
                     <span className="px-2 py-1 text-xs font-medium rounded-full bg-orange-100 text-orange-800 border border-orange-300">
                       재오픈
                     </span>

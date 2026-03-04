@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { User, Issue, MeetingAgenda, Internalization, ClosedTicket, Notification, NotificationType } from '../types';
-import { IssueStatus, Rank } from '../types';
+import { IssueStatus, Rank, getIssueStatusLabel } from '../types';
 import { loginApi } from '../lib/authApi';
 import { gatewayApi, parseOne } from '../lib/api/api';
 import { invalidateOnStatusChange } from '../lib/invalidateDashboard';
@@ -62,28 +62,28 @@ interface AppProviderProps {
   children: ReactNode;
 }
 
+function loadUserFromStorage(): User | null {
+  try {
+    const token = localStorage.getItem('token');
+    const savedUser = localStorage.getItem('user');
+    if (!token || !savedUser || savedUser === 'undefined') return null;
+    return JSON.parse(savedUser) as User;
+  } catch {
+    return null;
+  }
+}
+
 export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
   const queryClient = useQueryClient();
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<User | null>(loadUserFromStorage);
   const [issues, setIssues] = useState<Issue[]>(EMPTY_ISSUES);
   const [meetingAgendas, setMeetingAgendas] = useState<MeetingAgenda[]>(EMPTY_MEETING_AGENDAS);
   const [internalizations, setInternalizations] = useState<Internalization[]>(EMPTY_INTERNALIZATIONS);
   const [closedTickets, setClosedTickets] = useState<ClosedTicket[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
 
-  // 세션 복구
+  // 알림 복구 (user/token은 loadUserFromStorage에서 초기 로드)
   useEffect(() => {
-    const savedUser = localStorage.getItem('user');
-    if (savedUser && savedUser !== 'undefined') {
-      try {
-        const parsedUser = JSON.parse(savedUser);
-        setUser(parsedUser);
-      } catch {
-        localStorage.removeItem('user');
-      }
-    }
-    
-    // 알림 복구
     const savedNotifications = localStorage.getItem('notifications');
     if (savedNotifications && savedNotifications !== 'undefined') {
       try {
@@ -308,12 +308,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     if (oldStatus === status) return;
 
     // 알림 전송: 상태가 변경된 경우 참조자들에게 알림 (setIssues 밖에서 실행)
-    const statusText = {
-      [IssueStatus.PENDING]: '이슈 제기',
-      [IssueStatus.IN_PROGRESS]: '처리 중',
-      [IssueStatus.MEETING]: '회의 예정',
-      [IssueStatus.RESOLVED]: '완료됨',
-    }[status] || status;
+    const statusText = getIssueStatusLabel(status);
 
     const notifyUsers = [
       currentIssue.reporterId, // 생성자

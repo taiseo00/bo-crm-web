@@ -2,7 +2,7 @@ import React, { useState, useMemo, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useApp } from '../context/AppContext';
 import { completeApi, gatewayApi, parseArray } from '../lib/api/api';
-import { IssueStatus, Priority, StatusCode } from '../types';
+import { IssueStatus, Priority, StatusCode, getIssueStatusLabel } from '../types';
 import { Archive, FileText, User, CheckCircle2, Search, Filter } from 'lucide-react';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
@@ -154,14 +154,7 @@ const Internalizations: React.FC = () => {
     }
   };
 
-  const getStatusText = (status: IssueStatus) => {
-    switch (status) {
-      case IssueStatus.RESOLVED:
-        return '완료됨';
-      default:
-        return status;
-    }
-  };
+  const getStatusText = (status: IssueStatus) => getIssueStatusLabel(status);
 
   const getStatusIcon = (status: IssueStatus) => {
     switch (status) {
@@ -243,7 +236,7 @@ const Internalizations: React.FC = () => {
               className="px-2 md:px-4 py-1.5 md:py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-water-blue-500 focus:border-transparent outline-none bg-white text-xs md:text-sm"
             >
               <option value="all">전체 상태</option>
-              <option value={IssueStatus.RESOLVED}>완료됨</option>
+              <option value={IssueStatus.RESOLVED}>완료된 이슈</option>
             </select>
           </div>
 

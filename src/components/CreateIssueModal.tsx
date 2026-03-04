@@ -169,14 +169,21 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) handleCancel(); }}>
-      <DialogContent className="max-w-[95vw] md:max-w-5xl max-h-[95vh] md:max-h-[90vh] overflow-y-auto z-[10005] mx-2 md:mx-auto">
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open && isSubmitting) return; if (!open) handleCancel(); }}>
+      <DialogContent className="max-w-[90vw] md:max-w-5xl max-h-[90vh] md:max-h-[90vh] overflow-y-auto z-[10005] mx-2 md:mx-auto" overlayOpacity={0.5}>
         <VisuallyHidden>
           <DialogTitle>새 이슈 등록</DialogTitle>
           <DialogDescription>새로운 이슈를 등록하고 관리하세요.</DialogDescription>
         </VisuallyHidden>
         
-        <div className="p-6">
+        <div className="relative p-6">
+          {/* 등록 중일 때 모달 내용 위 반투명 오버레이 - 클릭 차단 피드백 */}
+          {isSubmitting && (
+            <div
+              className="absolute inset-[-100px] z-10 bg-black/40 rounded-lg pointer-events-auto cursor-not-allowed"
+              aria-hidden="true"
+            />
+          )}
           {/* 헤더 */}
           <div className="mb-6">
             <h2 className="text-2xl font-bold text-gray-800">새 이슈 등록</h2>
@@ -185,7 +192,7 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
 
           {/* 등록 중 프로그레스바 */}
           {isSubmitting && (
-            <div className="mb-6 space-y-2">
+            <div className="relative z-20 mb-6 space-y-2">
               <div className="flex items-center gap-2 text-sm text-water-blue-600">
                 <Loader2 className="w-4 h-4 animate-spin" />
                 <span>이슈를 등록하고 있습니다...</span>

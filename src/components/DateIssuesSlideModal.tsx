@@ -4,6 +4,7 @@ import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { Issue, IssueStatus, User } from '../types';
+import { getIssueStatusLabel } from '../types';
 import IssueDetailModal from './IssueDetailModal';
 
 interface DateIssuesSlideModalProps {
@@ -66,20 +67,7 @@ const DateIssuesSlideModal: React.FC<DateIssuesSlideModalProps> = ({
     }
   };
 
-  const getStatusText = (status: IssueStatus) => {
-    switch (status) {
-      case 'PENDING':
-        return '대기';
-      case 'IN_PROGRESS':
-        return '처리중';
-      case 'MEETING':
-        return '회의예정';
-      case 'RESOLVED':
-        return '완료';
-      default:
-        return status;
-    }
-  };
+  const getStatusText = (status: IssueStatus) => getIssueStatusLabel(status);
 
   const getPriorityColor = (priority: string) => {
     switch (priority) {

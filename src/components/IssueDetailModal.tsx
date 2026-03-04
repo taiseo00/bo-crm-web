@@ -7,7 +7,7 @@ import { completeApi, issuesApi, parseObject } from '../lib/api/api';
 import { invalidateOnStatusChange } from '../lib/invalidateDashboard';
 import { useUserNames } from '../lib/hooks/useUserNames';
 import EditIssueModal from './EditIssueModal';
-import { IssueStatus, Priority, RankLevel, Rank, statusCodeToStatus } from '../types';
+import { IssueStatus, Priority, RankLevel, Rank, statusCodeToStatus, getIssueStatusLabel } from '../types';
 import {
   User,
   Calendar as CalendarIcon,
@@ -454,20 +454,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
     }
   };
 
-  const getStatusText = (status: IssueStatus) => {
-    switch (status) {
-      case IssueStatus.PENDING:
-        return '이슈 제기';
-      case IssueStatus.IN_PROGRESS:
-        return '처리 중';
-      case IssueStatus.MEETING:
-        return '회의 예정';
-      case IssueStatus.RESOLVED:
-        return '완료됨';
-      default:
-        return status;
-    }
-  };
+  const getStatusText = (status: IssueStatus | string | number) => getIssueStatusLabel(status);
 
   const getPriorityColor = (priority: Priority) => {
     switch (priority) {
@@ -835,9 +822,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                                       relatedIssue.status === IssueStatus.MEETING ? 'bg-purple-100 text-purple-800' :
                                       'bg-green-100 text-green-800'
                                     }`}>
-                                      {relatedIssue.status === IssueStatus.PENDING ? '대기' :
-                                       relatedIssue.status === IssueStatus.IN_PROGRESS ? '처리중' :
-                                       relatedIssue.status === IssueStatus.MEETING ? '회의예정' : '완료'}
+                                      {getStatusText(relatedIssue.status)}
                                     </span>
                                   </div>
                                 </div>
@@ -896,9 +881,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                                   relatedIssue.status === IssueStatus.MEETING ? 'bg-purple-100 text-purple-800' :
                                   'bg-green-100 text-green-800'
                                 }`}>
-                                  {relatedIssue.status === IssueStatus.PENDING ? '대기' :
-                                   relatedIssue.status === IssueStatus.IN_PROGRESS ? '처리중' :
-                                   relatedIssue.status === IssueStatus.MEETING ? '회의예정' : '완료'}
+                                  {getStatusText(relatedIssue.status)}
                                 </span>
                               </div>
                             </div>

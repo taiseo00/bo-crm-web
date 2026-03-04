@@ -72,7 +72,7 @@ const DialogContent = React.forwardRef<
   // 좁은 화면: 항상 뷰포트 중앙 (translate로 정확히 중앙 정렬)
   const positionStyle = isNarrow
     ? { left: '50%' as const, top: '50%' as const, transform: 'translate(-50%, -50%)' as const }
-    : (className?.includes('issue-detail-modal')
+      : (className?.includes('issue-detail-modal')
       ? { left: 'calc(50% + 7.1rem)' as const, top: '50%' as const }
       : className?.includes('max-w-4xl') || className?.includes('max-w-[1344px]')
         ? { left: 'calc(50% - 34rem)' as const, top: '5%' as const, transform: 'translateY(-50%)' as const }
@@ -87,7 +87,7 @@ const DialogContent = React.forwardRef<
     {overlayZIndex ? (
       <DialogPrimitive.Overlay asChild>
         <motion.div
-          className="fixed inset-0 bg-black/50"
+          className="fixed -top-[500px] -right-[500px] -bottom-[500px] -left-[500px] bg-black/50"
           style={{
             // z-index를 인라인 스타일로 직접 설정하여 우선순위 보장
             zIndex: contentZIndex ? contentZIndex - 1 : (hasHighZIndex ? 9999 : 49)

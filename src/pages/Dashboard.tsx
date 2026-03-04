@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useApp } from '../context/AppContext';
 import { useUserNames } from '../lib/hooks/useUserNames';
-import { IssueStatus, statusCodeToStatus } from '../types';
+import { IssueStatus, statusCodeToStatus, getIssueStatusLabel } from '../types';
 import { Droplets, FileText, Clock, CheckCircle2, TrendingUp, Calendar as CalendarIcon } from 'lucide-react';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
@@ -236,20 +236,23 @@ const Dashboard: React.FC = () => {
     }
   };
 
-  const getStatusText = (status: IssueStatus) => {
+  /** 내가 참조된 이슈 카드 배경색 (상태별) */
+  const getStatusCardBg = (status: IssueStatus) => {
     switch (status) {
       case IssueStatus.PENDING:
-        return '이슈 제기';
+        return 'bg-gray-50 border-gray-200 hover:bg-gray-100';
       case IssueStatus.IN_PROGRESS:
-        return '처리 중';
+        return 'bg-blue-50 border-blue-200 hover:bg-blue-100';
       case IssueStatus.MEETING:
-        return '회의 예정';
+        return 'bg-purple-50 border-purple-200 hover:bg-purple-100';
       case IssueStatus.RESOLVED:
-        return '완료됨';
+        return 'bg-green-50 border-green-200 hover:bg-green-100';
       default:
-        return status;
+        return 'bg-gray-50 border-gray-200 hover:bg-gray-100';
     }
   };
+
+  const getStatusText = (status: IssueStatus | string | number) => getIssueStatusLabel(status);
 
   const getPriorityColor = (priority: string) => {
     switch (priority) {
@@ -335,7 +338,7 @@ const Dashboard: React.FC = () => {
               <div className="flex flex-col items-center">
                 <TrendingUp className="w-5 h-5 text-blue-600 mb-2" />
                 <p className="text-2xl font-bold text-gray-800">{stats.inProgress}</p>
-                <span className="text-xs text-gray-500">처리 중</span>
+                <span className="text-xs text-gray-500">처리중</span>
               </div>
             </div>
             <div 
@@ -355,7 +358,7 @@ const Dashboard: React.FC = () => {
               <div className="flex flex-col items-center">
                 <CheckCircle2 className="w-5 h-5 text-green-600 mb-2" />
                 <p className="text-2xl font-bold text-gray-800">{stats.resolved}</p>
-                <span className="text-xs text-gray-500">완료됨</span>
+                <span className="text-xs text-gray-500">완료된 이슈</span>
               </div>
             </div>
           </motion.div>
@@ -388,7 +391,7 @@ const Dashboard: React.FC = () => {
                     {userAssignedIssues.map(issue => (
                       <div
                         key={issue.id}
-                        className="flex items-center justify-between p-3 bg-water-teal-50 rounded-lg hover:bg-water-teal-100 transition-colors border border-water-teal-200 cursor-pointer"
+                        className={`flex items-center justify-between p-3 rounded-lg transition-colors border cursor-pointer ${getStatusCardBg(issue.status)}`}
                         onClick={() => {
                           setSelectedIssueId(issue.id);
                           setIsModalOpen(true);
@@ -404,13 +407,7 @@ const Dashboard: React.FC = () => {
                           </div>
                         </div>
                         <span
-                          className={`px-2 py-1 text-xs font-medium rounded-full flex-shrink-0 ${
-                            issue.status === IssueStatus.IN_PROGRESS
-                              ? 'bg-blue-100 text-blue-800'
-                              : issue.status === IssueStatus.MEETING
-                              ? 'bg-purple-100 text-purple-800'
-                              : 'bg-green-100 text-green-800'
-                          }`}
+                          className={`px-2 py-1 text-xs font-medium rounded-full flex-shrink-0 border ${getStatusColor(issue.status)}`}
                         >
                           {getStatusText(issue.status)}
                         </span>

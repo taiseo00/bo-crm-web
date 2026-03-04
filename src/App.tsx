@@ -58,7 +58,7 @@ const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 function App() {
   return (
     <>
-    <ToastContainer position="bottom-right" autoClose={5000} hideProgressBar={false} newestOnTop />
+    <ToastContainer position="bottom-right" autoClose={5000} hideProgressBar={false} newestOnTop style={{ zIndex: 99999 }} />
     <ReactQueryProvider>
       <Provider store={store}>
         <Router basename="/cms">

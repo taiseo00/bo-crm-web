@@ -18,16 +18,49 @@ export const IssueStatus = {
 /** 백엔드 statusCode: CREATED(0), PROCESSING(10), SCHEDULED(11), COMPLETED(20) */
 export const StatusCode = { CREATED: 0, PROCESSING: 10, SCHEDULED: 11, COMPLETED: 20 } as const;
 
-/** statusCode → IssueStatus 매핑 */
-export function statusCodeToStatus(code: number | string): IssueStatus {
-  const n = typeof code === 'string' ? parseInt(code, 10) : code;
+/** 백엔드 상태 라벨 (CREATED, PROCESSING, SCHEDULED, COMPLETED) */
+export const IssueStatusLabels: Record<IssueStatus, string> = {
+  [IssueStatus.PENDING]: '이슈 제기',    // CREATED
+  [IssueStatus.IN_PROGRESS]: '처리중',   // PROCESSING
+  [IssueStatus.MEETING]: '회의 예정',    // SCHEDULED
+  [IssueStatus.RESOLVED]: '완료된 이슈', // COMPLETED
+  [IssueStatus.REOPENED]: '재오픈됨',
+};
+
+/** statusCode → IssueStatus 매핑 (null/undefined/객체 등 비정상 값도 안전 처리) */
+export function statusCodeToStatus(code: number | string | null | undefined): IssueStatus {
+  if (code == null) return IssueStatus.PENDING;
+  const n = typeof code === 'string' ? parseInt(code, 10) : (typeof code === 'number' ? code : NaN);
+  if (Number.isNaN(n)) return IssueStatus.PENDING;
   const map: Record<number, IssueStatus> = {
-    0: IssueStatus.PENDING,   // CREATED - 이슈 제기
-    10: IssueStatus.IN_PROGRESS,  // PROCESSING - 처리중
-    11: IssueStatus.MEETING,  // SCHEDULED - 회의 예정
-    20: IssueStatus.RESOLVED, // COMPLETED - 완료된 이슈
+    [StatusCode.CREATED]: IssueStatus.PENDING,      // 0 - 이슈 제기
+    [StatusCode.PROCESSING]: IssueStatus.IN_PROGRESS, // 10 - 처리중
+    [StatusCode.SCHEDULED]: IssueStatus.MEETING,     // 11 - 회의 예정
+    [StatusCode.COMPLETED]: IssueStatus.RESOLVED,   // 20 - 완료된 이슈
   };
   return map[n] ?? IssueStatus.PENDING;
+}
+
+/** IssueStatus → statusCode (API 요청 시 사용) */
+export function statusToStatusCode(status: IssueStatus): number {
+  const map: Record<IssueStatus, number> = {
+    [IssueStatus.PENDING]: StatusCode.CREATED,
+    [IssueStatus.IN_PROGRESS]: StatusCode.PROCESSING,
+    [IssueStatus.MEETING]: StatusCode.SCHEDULED,
+    [IssueStatus.RESOLVED]: StatusCode.COMPLETED,
+    [IssueStatus.REOPENED]: StatusCode.CREATED, // 재오픈 시 CREATED로
+  };
+  return map[status] ?? StatusCode.CREATED;
+}
+
+/** IssueStatus → 한글 라벨 (백엔드 CREATED/PROCESSING/SCHEDULED/COMPLETED와 동일) */
+export function getIssueStatusLabel(status: IssueStatus | string | number | null | undefined): string {
+  if (status == null) return IssueStatusLabels[IssueStatus.PENDING];
+  if (typeof status === 'string' && (status === 'reopened' || status === 'REOPENED')) return IssueStatusLabels[IssueStatus.REOPENED];
+  const normalized = (typeof status === 'number' || (typeof status === 'string' && /^\d+$/.test(status)))
+    ? statusCodeToStatus(status)
+    : (status as IssueStatus);
+  return IssueStatusLabels[normalized] ?? IssueStatusLabels[IssueStatus.PENDING];
 }
 
 // 우선순위 타입

@@ -94,3 +94,8 @@ body {
   width: 12px;
   height: 12px;
 }
+
+/* Toastify가 모달보다 위에 표시되도록 */
+.Toastify__toast-container {
+  z-index: 99999 !important;
+}

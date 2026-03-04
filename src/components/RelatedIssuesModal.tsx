@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Search, X, Link as LinkIcon, Eye, Check } from 'lucide-react';
 import type { Issue, IssueStatus, User } from '../types';
+import { getIssueStatusLabel } from '../types';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from './ui/dialog';
 import IssueDetailModal from './IssueDetailModal';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -98,20 +99,7 @@ const RelatedIssuesModal: React.FC<RelatedIssuesModalProps> = ({
     }
   };
 
-  const getStatusText = (status: IssueStatus) => {
-    switch (status) {
-      case 'PENDING':
-        return '대기';
-      case 'IN_PROGRESS':
-        return '처리중';
-      case 'MEETING':
-        return '회의예정';
-      case 'RESOLVED':
-        return '완료';
-      default:
-        return status;
-    }
-  };
+  const getStatusText = (status: IssueStatus) => getIssueStatusLabel(status);
 
   const getPriorityColor = (priority: string) => {
     switch (priority) {
