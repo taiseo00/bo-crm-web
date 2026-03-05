@@ -4,7 +4,8 @@
  * fetch + ReadableStream 사용 (Authorization 헤더 지원)
  */
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api';
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '/api').replace(/\/$/, '');
+const SSE_URL = `${API_BASE}/notification/subscribe`;
 
 export type NotificationSseCallback = (data: unknown) => void;
 
@@ -19,7 +20,7 @@ export function subscribeNotificationSse(token: string, onMessage: NotificationS
   if (!cleanToken) return () => {};
 
   abortController = new AbortController();
-  const url = `${API_BASE}/notification/subscribe`;
+  const url = SSE_URL;
 
   fetch(url, {
     method: 'GET',
@@ -35,6 +36,9 @@ export function subscribeNotificationSse(token: string, onMessage: NotificationS
         console.error('[SSE] 구독 실패:', res.status, res.statusText, url);
         console.error('[SSE] 응답:', text?.slice(0, 200));
         return;
+      }
+      if (import.meta.env.DEV) {
+        console.log('[SSE] 연결됨:', url);
       }
       const reader = res.body?.getReader();
       if (!reader) return;

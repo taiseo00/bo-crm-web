@@ -13,8 +13,6 @@ import Dashboard from './pages/Dashboard';
 import IssueList from './pages/IssueList';
 import MeetingAgendas from './pages/MeetingAgendas';
 import Internalizations from './pages/Internalizations';
-import UserManagement from './pages/UserManagement';
-import SiteManagement from './pages/SiteManagement';
 import NotFound from './pages/NotFound';
 import { useApp } from './context/AppContext';
 
@@ -123,28 +121,6 @@ function App() {
                 }
               />
 
-              {/* 총괄 관리자 전용 라우트 */}
-              <Route
-                path="/admin/users"
-                element={
-                  <ProtectedRoute>
-                    <MainLayout>
-                      <UserManagement />
-                    </MainLayout>
-                  </ProtectedRoute>
-                }
-              />
-
-              <Route
-                path="/admin/site"
-                element={
-                  <ProtectedRoute>
-                    <MainLayout>
-                      <SiteManagement />
-                    </MainLayout>
-                  </ProtectedRoute>
-                }
-              />
 
               {/* 404 처리 - 인증 여부와 관계없이 표시 */}
               <Route path="*" element={<NotFound />} />

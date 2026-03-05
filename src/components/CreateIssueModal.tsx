@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { useApp } from '../context/AppContext';
 import { issuesApi, parseArray } from '../lib/api/api';
+import { invalidateOnStatusChange } from '../lib/invalidateDashboard';
 import { Priority, Rank } from '../types';
 
 interface CategoryItem {
@@ -126,10 +127,7 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
       toast.success('이슈가 성공적으로 등록되었습니다.');
       isClosingBySubmitRef.current = true;
       onClose(); // 즉시 모달 닫기
-      queryClient.invalidateQueries({ queryKey: ['issues', 'list'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard', 'counts'] });
-      await queryClient.refetchQueries({ queryKey: ['issues', 'list'] });
-      await queryClient.refetchQueries({ queryKey: ['dashboard'] });
+      await invalidateOnStatusChange(queryClient);
       addIssue({
         ...formData,
         reporterId: user.id,

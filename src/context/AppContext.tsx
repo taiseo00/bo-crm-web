@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import type { User, Issue, MeetingAgenda, Internalization, ClosedTicket, Notification, NotificationType } from '../types';
+import type { User, Issue, MeetingAgenda, Internalization, ClosedTicket, Notification } from '../types';
 import { IssueStatus, Rank, getIssueStatusLabel } from '../types';
 import { loginApi } from '../lib/authApi';
 import { gatewayApi, parseOne } from '../lib/api/api';
@@ -97,6 +97,25 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
       }
     }
   }, []);
+
+  // 로그인 유지 시 user/list에서 roleDisplay 갱신 (localStorage 복원 사용자는 roleDisplay 없음)
+  useEffect(() => {
+    if (!user?.id || user.roleDisplay) return;
+    gatewayApi.getUserByUserId(user.id)
+      .then((res) => {
+        const found = parseOne<{ userId?: string; role?: string }>(res.data);
+        if (found?.role) {
+          const apiRole = String(found.role).trim();
+          setUser((prev) => {
+            if (!prev) return null;
+            const updated = { ...prev, roleDisplay: apiRole };
+            localStorage.setItem('user', JSON.stringify(updated));
+            return updated;
+          });
+        }
+      })
+      .catch(() => {});
+  }, [user?.id, user?.roleDisplay]);
 
   // 일주일 지난 이슈를 자동으로 회의 안건으로 이동
   useEffect(() => {
@@ -196,16 +215,18 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
         const userRes = await gatewayApi.getUserByUserId(username);
         const found = parseOne<{ userSid?: number; userId?: string; userName?: string; company?: string; position?: string; email?: string; role?: string }>(userRes.data);
         if (found && String(found.userId ?? '').trim() === (username ?? '').trim()) {
-          const roleMap: Record<string, User['role']> = { 작업자: 'user', 관리자: 'admin', 총괄관리자: 'super_admin', 게스트: 'guest' };
+          const roleMap: Record<string, User['role']> = { 작업자: 'user', 관리자: 'admin', 총괄관리자: 'super_admin', '최고 관리자': 'super_admin', 게스트: 'guest' };
           const rankMap: Record<string, User['rank']> = { 사원: 'SAWON', 주임: 'JUIM', 대리: 'DAERI', 과장: 'GWAJANG', 차장: 'CHAJANG', 부장: 'BUJANG', 상무: 'SANGMU', 이사: 'ISA', 실장: 'SILJANG', 대표: 'DAEPIO' };
+          const apiRole = found.role ? String(found.role).trim() : undefined;
           user = {
             id: String(found.userId ?? username),
             username: String(found.userId ?? username),
             name: String(found.userName ?? res.userName ?? username),
             email: String(found.email ?? '').replace(/^-$/, ''),
             department: String(found.company ?? '').replace(/^-$/, ''),
-            role: roleMap[found.role ?? ''] ?? 'user',
+            role: roleMap[apiRole ?? ''] ?? 'user',
             rank: rankMap[found.position ?? ''] ?? 'SAWON',
+            roleDisplay: apiRole || undefined,
             position: found.position ? String(found.position) : undefined,
             userSid: found.userSid,
           };
@@ -549,6 +570,23 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     }
   };
 
+  const createSseCallback = (currentUser: User) => (data: unknown) => {
+    const p = data as { notificationTitle?: string; message?: string; issueTitle?: string; notificationSid?: string };
+    if (p?.notificationTitle || p?.message) {
+      addNotification({
+        type: 'TICKET_CREATED',
+        title: p.notificationTitle ?? '알림',
+        message: p.message ?? '',
+        issueId: p.notificationSid,
+        issueTitle: p.issueTitle,
+        userId: currentUser.id,
+      });
+      const toastMsg = p.message ?? p.notificationTitle ?? '알림';
+      toast.info(toastMsg, { position: 'bottom-right' });
+      invalidateOnStatusChange(queryClient);
+    }
+  };
+
   // SSE 알림 구독 (로그인 시) - I006_IFD_002, I006_IFD_003
   useEffect(() => {
     if (!user) {
@@ -556,29 +594,19 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
       return;
     }
     const token = localStorage.getItem('token');
-    if (!token) return;
-
-    const unsubscribe = subscribeNotificationSse(token, (data) => {
-      // I006_IFD_001 수신: notificationSid, notificationTitle, message, timestamp, description, issueTitle
-      const p = data as { notificationTitle?: string; message?: string; issueTitle?: string; notificationSid?: string };
-      if (p?.notificationTitle || p?.message) {
-        addNotification({
-          type: 'TICKET_CREATED',
-          title: p.notificationTitle ?? '알림',
-          message: p.message ?? '',
-          issueId: p.notificationSid,
-          issueTitle: p.issueTitle,
-          userId: user.id,
-        });
-        // 우하단 Toastify 알림 - message만 표시 (예: "이슈 [test]가 완료 되었습니다.")
-        const toastMsg = p.message ?? p.notificationTitle ?? '알림';
-        toast.info(toastMsg, { position: 'bottom-right' });
-        // 대시보드 및 관련 데이터 갱신
-        invalidateOnStatusChange(queryClient);
-      }
-    });
+    if (!token) {
+      // 로그인 직후 effect가 token 저장보다 먼저 실행될 수 있음 → 짧은 지연 후 재시도
+      const t = setTimeout(() => {
+        const retryToken = localStorage.getItem('token');
+        if (retryToken) {
+          subscribeNotificationSse(retryToken, createSseCallback(user));
+        }
+      }, 100);
+      return () => clearTimeout(t);
+    }
+    const unsubscribe = subscribeNotificationSse(token, createSseCallback(user));
     return unsubscribe;
-  }, [user?.id]);
+  }, [user]);
 
   const markNotificationAsRead = (notificationId: string) => {
     setNotifications(prev => {

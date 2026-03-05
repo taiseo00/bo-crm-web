@@ -183,13 +183,15 @@ const ProfileSlideModal: React.FC<ProfileSlideModalProps> = ({
                     <X className="w-5 h-5" />
                   </button>
                 </div>
+                {(user.roleDisplay ?? getRoleText(user.role)) && (
                 <div className="mt-3">
                   <span
                     className={`inline-block px-3 py-1 text-xs font-medium rounded-full ${getRoleColor(user.role)}`}
                   >
-                    {getRoleText(user.role)}
+                    {user.roleDisplay ?? getRoleText(user.role)}
                   </span>
                 </div>
+                )}
               </div>
 
               {/* 상세 정보 */}

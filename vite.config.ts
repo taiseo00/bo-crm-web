@@ -9,7 +9,7 @@ export default defineConfig({
     proxy: {
       '/api': {
         // cms-test: target을 cms-test 서버 URL로 변경 가능
-        target: 'http://192.168.20.51:8080',
+        target: 'http://192.168.20.51:9000',
         changeOrigin: true,
         configure: (proxy) => {
           proxy.on('proxyReq', (proxyReq, req) => {
