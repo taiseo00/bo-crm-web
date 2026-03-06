@@ -57,7 +57,7 @@ const DetailView: React.FC<{
   getPriorityColor: (priority: Priority) => string;
   getPriorityText: (priority: Priority) => string;
   index: number;
-}> = ({ ticket, agenda, onComplete, onViewDetail, getPriorityColor, getPriorityText, index }) => {
+}> = ({ ticket, agenda, onComplete, onViewDetail, getPriorityColor, getPriorityText }) => {
   const daysSinceCreation = getDaysSinceCreation(new Date(ticket.createdAt));
 
   return (
@@ -71,7 +71,7 @@ const DetailView: React.FC<{
           <span className="px-2 md:px-3 py-0.5 md:py-1 bg-blue-100 text-blue-800 rounded-full text-xs md:text-sm font-medium">
             {getPriorityText(ticket.priority)}
           </span>
-          <span className="text-xs md:text-sm text-gray-500 font-medium">#{index + 1}</span>
+          <span className="text-xs md:text-sm text-gray-500 font-medium">#{ticket.id}</span>
         </div>
         <h2 className="text-lg md:text-2xl font-bold text-gray-800 mb-3 md:mb-4">{ticket.title}</h2>
       </div>
