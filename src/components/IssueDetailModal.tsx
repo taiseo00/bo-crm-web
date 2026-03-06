@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApp } from '../context/AppContext';
-import { completeApi, issuesApi, parseObject } from '../lib/api/api';
+import { completeApi, issuesApi, parseArray, parseObject } from '../lib/api/api';
 import { invalidateOnStatusChange } from '../lib/invalidateDashboard';
 import { useUserNames } from '../lib/hooks/useUserNames';
 import EditIssueModal from './EditIssueModal';
@@ -63,6 +63,21 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
       setModalStack([]); // 새로운 모달이 열릴 때 스택 초기화
     }
   }, [issueId]);
+
+  // API: 카테고리 조회 (code → name 매핑용)
+  const { data: categoriesData } = useQuery({
+    queryKey: ['issues', 'categories'],
+    queryFn: async () => {
+      const res = await issuesApi.getCategories();
+      return parseArray<{ code: number; name: string }>(res?.data ?? []);
+    },
+    enabled: isOpen,
+  });
+  const categoryNameMap = useMemo(() => {
+    const map = new Map<number, string>();
+    (categoriesData ?? []).forEach((c) => map.set(c.code, c.name));
+    return map;
+  }, [categoriesData]);
 
   // API: 이슈 상세 조회 GET /api/issues/{id}
   const { data: apiDetailRaw } = useQuery({
@@ -1093,7 +1108,11 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                   <div className="space-y-4">
                     <div>
                       <p className="text-xs text-gray-500 mb-1">카테고리</p>
-                      <p className="text-sm text-gray-800 font-medium">{issue.category || '-'}</p>
+                      <p className="text-sm text-gray-800 font-medium">
+                        {issue.category != null && issue.category !== ''
+                          ? (categoryNameMap.get(Number(issue.category)) ?? issue.category)
+                          : '-'}
+                      </p>
                     </div>
                     <div>
                       <p className="text-xs text-gray-500 mb-1">우선순위</p>

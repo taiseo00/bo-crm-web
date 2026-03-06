@@ -213,7 +213,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
 
       try {
         const userRes = await gatewayApi.getUserByUserId(username);
-        const found = parseOne<{ userSid?: number; userId?: string; userName?: string; company?: string; position?: string; email?: string; role?: string }>(userRes.data);
+        const found = parseOne<{ userSid?: number; userId?: string; userName?: string; company?: string; position?: string; email?: string; role?: string; phoneNumber?: string }>(userRes.data);
         if (found && String(found.userId ?? '').trim() === (username ?? '').trim()) {
           const roleMap: Record<string, User['role']> = { 작업자: 'user', 관리자: 'admin', 총괄관리자: 'super_admin', '최고 관리자': 'super_admin', 게스트: 'guest' };
           const rankMap: Record<string, User['rank']> = { 사원: 'SAWON', 주임: 'JUIM', 대리: 'DAERI', 과장: 'GWAJANG', 차장: 'CHAJANG', 부장: 'BUJANG', 상무: 'SANGMU', 이사: 'ISA', 실장: 'SILJANG', 대표: 'DAEPIO' };
@@ -228,6 +228,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
             rank: rankMap[found.position ?? ''] ?? 'SAWON',
             roleDisplay: apiRole || undefined,
             position: found.position ? String(found.position) : undefined,
+            phoneNumber: found.phoneNumber ? String(found.phoneNumber) : undefined,
             userSid: found.userSid,
           };
         }
@@ -637,7 +638,15 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
       return;
     }
     try {
-      await gatewayApi.updateUser(userSid, { email });
+      // PUT /gateway/sis-api-op/user/{userSid}/update - 전체 payload 필요
+      const roleMap: Record<User['role'], string> = { super_admin: '최고 관리자', admin: '관리자', user: '작업자', guest: '게스트' };
+      await gatewayApi.updateUser(userSid, {
+        userName: user.name,
+        position: user.position ?? '',
+        phoneNumber: user.phoneNumber ?? '',
+        email,
+        role: user.roleDisplay ?? roleMap[user.role] ?? '작업자',
+      });
       const updatedUser = { ...user, linkedEmail: email };
       setUser(updatedUser);
       localStorage.setItem('user', JSON.stringify(updatedUser));
@@ -649,20 +658,29 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
 
   const updatePassword = async (
     userId: string,
-    currentPassword: string,
+    _currentPassword: string,
     newPassword: string
   ): Promise<{ success: boolean; message?: string }> => {
-    // TODO: 백엔드 API 호출 (PATCH /api/users/{userId}/password)
-    // 데모: localStorage에 저장된 비밀번호와 비교
-    const storedPassword = localStorage.getItem(`itm_password_${userId}`);
-    if (storedPassword !== null && storedPassword !== currentPassword) {
-      return { success: false, message: '현재 비밀번호가 일치하지 않습니다.' };
+    if (!user || user.id !== userId) {
+      return { success: false, message: '사용자 정보를 찾을 수 없습니다.' };
+    }
+    const userSid = user.userSid;
+    if (userSid == null) {
+      return { success: false, message: 'userSid가 없어 비밀번호 변경을 할 수 없습니다.' };
     }
     if (newPassword.length < 6) {
       return { success: false, message: '새 비밀번호는 6자 이상이어야 합니다.' };
     }
-    localStorage.setItem(`itm_password_${userId}`, newPassword);
-    return { success: true };
+    try {
+      await gatewayApi.updatePassword(userSid, { userPassword: newPassword });
+      return { success: true };
+    } catch (err) {
+      console.error('[비밀번호 변경] API 호출 실패:', err);
+      return {
+        success: false,
+        message: (err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? '비밀번호 변경에 실패했습니다.',
+      };
+    }
   };
 
   // 이메일 전송 함수 (임시 구현)

@@ -18,7 +18,7 @@ export const gatewayApi = {
     gatewayClient.put(`sis-api-op/user/${userSid}/update`, data),
 
   /** I006_IFD_006 - 비밀번호 수정 */
-  updatePassword: (userSid: number | string, data: { currentPassword?: string; newPassword?: string }) =>
+  updatePassword: (userSid: number | string, data: { userPassword: string }) =>
     gatewayClient.put(`sis-api-op/user/${userSid}/password-update`, data),
 
   /** I007_IFD_002 - 유저 추가 */
