@@ -1,10 +1,10 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApp } from '../context/AppContext';
-import { meetingsApi, parseArray } from '../api';
+import { meetingsApi, issuesApi, parseArray } from '../api';
 import { invalidateOnStatusChange } from '../query/invalidateDashboard';
 import { useUserNames } from '../hooks/useUserNames';
-import { Priority, IssueStatus, RankLevel } from '../types';
+import { Priority, IssueStatus, RankLevel, StatusCode } from '../types';
 import { Calendar as CalendarIcon, CheckCircle2, FileText, Clock, Search, Filter, ArrowUpDown, X, User, Paperclip, Link as LinkIcon, ExternalLink, ArrowLeft } from 'lucide-react';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
@@ -252,12 +252,45 @@ const MeetingAgendas: React.FC = () => {
     return false;
   };
 
-  // API: 회의 안건 조회
+  const isDev = import.meta.env.DEV;
+
+  /** API 응답에서 이슈 식별자 추출 (issueSid, id, sid 지원) */
+  const getIssueSid = (item: { issueSid?: number; id?: number | string; sid?: number }): number => {
+    if (item.issueSid != null) return Number(item.issueSid);
+    if (item.id != null) return Number(item.id);
+    if (item.sid != null) return Number(item.sid);
+    return 0;
+  };
+
+  // API: 회의 안건 조회 (meetings 전용 API 우선, 비어 있으면 이슈 목록에서 statusCode 11 필터)
   const { data: meetingsData } = useQuery({
     queryKey: ['meetings', 'list'],
     queryFn: async () => {
       const res = await meetingsApi.getList();
-      return parseArray<{ issueSid: number; title: string; description?: string; statusCode: number; priority: number; userId: string; referenceIds?: string[]; createdAt: string; meetingDate?: string }>(res.data);
+      if (isDev) console.log('[MeetingAgendas] meetings API raw:', res.data);
+      const fromMeetings = parseArray<{ issueSid?: number; id?: number | string; sid?: number; title: string; description?: string; statusCode: number; priority: number; userId: string; referenceIds?: string[]; createdAt: string; meetingDate?: string }>(res.data);
+      if (isDev) console.log('[MeetingAgendas] meetings parsed:', { count: fromMeetings.length, source: 'meetings', items: fromMeetings });
+      if (fromMeetings.length > 0) return fromMeetings;
+      // meetings API가 비어 있으면 이슈 목록에서 회의 예정(statusCode 11)만 추출
+      const issuesRes = await issuesApi.getList();
+      const allIssues = parseArray<{ issueSid?: number; id?: number | string; title: string; shortDescription?: string; statusCode: number | string; priority: number; userId: string; referenceIds?: string[]; createdAt: string }>(issuesRes.data);
+      const fallback = allIssues
+        .filter((i) => Number(i.statusCode) === StatusCode.SCHEDULED)
+        .map((i) => {
+          const sid = (i as { issueSid?: number; id?: number | string }).issueSid ?? (i as { issueSid?: number; id?: number | string }).id;
+          return {
+          issueSid: sid != null ? Number(sid) : 0,
+          title: i.title,
+          description: i.shortDescription,
+          statusCode: Number(i.statusCode),
+          priority: i.priority,
+          userId: i.userId,
+          referenceIds: i.referenceIds ?? [],
+          createdAt: i.createdAt,
+        };
+        });
+      if (isDev) console.log('[MeetingAgendas] fallback from issues:', { allCount: allIssues.length, scheduledCount: fallback.length, source: 'issues', items: fallback });
+      return fallback;
     },
     enabled: !!user,
   });
@@ -281,9 +314,14 @@ const MeetingAgendas: React.FC = () => {
   const meetingTickets = useMemo(() => {
     if (meetingsData?.length) {
       return meetingsData
-        .filter((t) => !removedTicketIds.has(String(t.issueSid)))
-        .map((t) => ({
-          id: String(t.issueSid),
+        .filter((t) => {
+          const sid = getIssueSid(t as { issueSid?: number; id?: number | string; sid?: number });
+          return sid > 0 && !removedTicketIds.has(String(sid));
+        })
+        .map((t) => {
+          const sid = getIssueSid(t as { issueSid?: number; id?: number | string; sid?: number });
+          return {
+          id: String(sid),
           title: t.title,
           description: t.description ?? '',
           status: IssueStatus.MEETING,
@@ -295,7 +333,8 @@ const MeetingAgendas: React.FC = () => {
           createdAt: new Date(t.createdAt),
           updatedAt: new Date(t.createdAt),
           category: '',
-        }));
+        };
+        });
     }
     return issues.filter(issue => {
       if (removedTicketIds.has(issue.id)) return false;
@@ -338,6 +377,18 @@ const MeetingAgendas: React.FC = () => {
 
     return filtered;
   }, [meetingTickets, searchTerm, sortBy, sortOrder]);
+
+  // 회의 안건 종합 로깅 (디버깅용)
+  useEffect(() => {
+    if (isDev && user && (meetingsData ?? meetingTickets.length > 0)) {
+      console.log('[MeetingAgendas] 회의 안건 종합', {
+        meetingsDataCount: meetingsData?.length ?? 0,
+        meetingTicketsCount: meetingTickets.length,
+        filteredCount: filteredAndSortedTickets.length,
+        source: meetingsData?.length ? 'meetings API' : meetingTickets.length ? 'issues fallback' : 'context',
+      });
+    }
+  }, [isDev, user, meetingsData, meetingTickets.length, filteredAndSortedTickets.length]);
 
   // 선택된 이슈
   const selectedTicket = selectedId ? filteredAndSortedTickets.find(t => t.id === selectedId) : null;
