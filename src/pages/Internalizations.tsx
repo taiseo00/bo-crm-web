@@ -14,7 +14,9 @@ const Internalizations: React.FC = () => {
 
   // API: 완료된 이슈 조회 (userId, createdBy, reporterId, user_id 등록자 필드 지원)
   type CompleteItem = {
-    issueSid: number;
+    issueSid?: number;
+    id?: number | string;
+    sid?: number;
     title: string;
     shortDescription?: string;
     statusCode: number;
@@ -89,9 +91,10 @@ const Internalizations: React.FC = () => {
         .map((r) => {
           const reporterId = getReporterId(r);
           const reporterName = r.user?.userName ?? r.user?.user_name ?? r.user_name ?? (getUserName(reporterId) || reporterId || '-');
+          const sid = r.issueSid ?? r.id ?? r.sid ?? 0;
           return {
-        id: String(r.issueSid),
-        issueId: String(r.issueSid),
+        id: String(sid),
+        issueId: String(sid),
         issueTitle: r.title,
         issueDescription: r.shortDescription ?? '',
         finalStatus: 'RESOLVED' as const,
@@ -264,7 +267,7 @@ const Internalizations: React.FC = () => {
         {/* 테이블 헤더 */}
         <div className="bg-gray-50 border-b border-gray-200">
           <div className="grid grid-cols-12 gap-4 px-4 md:px-6 py-3 md:py-4 text-xs md:text-sm font-semibold text-gray-600 uppercase tracking-wide">
-            <div className="col-span-1 hidden md:block">번호</div>
+            <div className="col-span-1 hidden md:block">이슈ID</div>
             <div className="col-span-6 md:col-span-4">제목</div>
             <div className="col-span-2 hidden md:block">등록자</div>
             <div className="col-span-2 md:col-span-1">우선순위</div>
@@ -290,9 +293,9 @@ const Internalizations: React.FC = () => {
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: 0.3 + index * 0.02, duration: 0.3 }}
               >
-                {/* 번호 */}
+                {/* 번호 (이슈 sid) */}
                 <div className="col-span-1 hidden md:flex items-center">
-                  <span className="text-xs md:text-sm text-gray-500 font-medium">{index + 1}</span>
+                  <span className="text-xs md:text-sm text-gray-500 font-medium">{ticket.id}</span>
                 </div>
 
                 {/* 제목 */}
