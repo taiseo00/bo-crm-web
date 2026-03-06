@@ -1357,17 +1357,17 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
               회의 안건 등록
             </DialogTitle>
             <DialogDescription>
-              이 이슈을 회의 안건으로 등록합니다. 왜 회의 안건으로 넘겼는지 첨언을 추가할 수 있습니다.
+              이 이슈을 회의 안건으로 등록합니다. 해당 이슈가 회의 안건으로 상정된 사유을 추가할 수 있습니다.
             </DialogDescription>
           </DialogHeader>
           <div className="py-4">
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              첨언 (선택사항)
+              사유 (선택사항)
             </label>
             <textarea
               className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent resize-none transition-all"
               rows={5}
-              placeholder="왜 회의 안건으로 넘겼는지 설명해주세요..."
+              placeholder="해당 이슈가 회의 안건으로 상정된 사유를 작성해 주세요."
               value={meetingNote}
               onChange={(e) => setMeetingNote(e.target.value)}
             />
