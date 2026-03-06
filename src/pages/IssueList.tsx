@@ -4,11 +4,9 @@ import { useApp } from '../context/AppContext';
 import { IssueStatus, Priority, statusCodeToStatus, getIssueStatusLabel, type Issue } from '../types';
 import { issuesApi, parseArray } from '../api';
 import { useUserNames } from '../hooks/useUserNames';
-import { Search, Plus, User as UserIcon, Calendar, AlertCircle, Clock, Filter, X, SlidersHorizontal, ChevronDown, ChevronUp } from 'lucide-react';
+import { Search, Plus, User as UserIcon, Calendar, AlertCircle, Filter, X, SlidersHorizontal, ChevronDown, ChevronUp } from 'lucide-react';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import { isOverdue, getDaysSinceCreation } from '../utils/ticket';
-import { isTerminalState } from '../constants/ticket';
 import { motion, AnimatePresence } from 'framer-motion';
 import IssueDetailModal from '../components/IssueDetailModal';
 import CreateIssueModal from '../components/CreateIssueModal';
@@ -170,35 +168,6 @@ const IssueList: React.FC = () => {
       default:
         return priority;
     }
-  };
-
-  // Overdue 표시
-  const getOverdueStatus = (issue: Issue) => {
-    if (isTerminalState(issue.status as any)) {
-      return null; // 종료된 이슈는 표시하지 않음
-    }
-
-    const createdAt = new Date(issue.createdAt);
-    const daysSinceCreation = getDaysSinceCreation(createdAt);
-    const isIssueOverdue = isOverdue(createdAt);
-
-    if (isIssueOverdue) {
-      return {
-        type: 'overdue' as const,
-        text: `${daysSinceCreation}일 경과`,
-        className: 'bg-red-100 text-red-800 border-red-300',
-        icon: <AlertCircle className="w-3 h-3" />
-      };
-    } else if (daysSinceCreation >= 5) {
-      return {
-        type: 'warning' as const,
-        text: `${daysSinceCreation}일 경과`,
-        className: 'bg-yellow-100 text-yellow-800 border-yellow-300',
-        icon: <Clock className="w-3 h-3" />
-      };
-    }
-
-    return null;
   };
 
   // 테이블 행 클릭
@@ -522,9 +491,7 @@ const IssueList: React.FC = () => {
       {/* 모바일: 카드형 목록 (좁은 화면에서 가독성 확보) */}
       <div className="md:hidden space-y-3">
         {filteredIssues.length > 0 ? (
-          filteredIssues.map((issue, index) => {
-            const overdueInfo = getOverdueStatus(issue);
-            return (
+          filteredIssues.map((issue, index) => (
               <motion.div
                 key={issue.id}
                 onClick={() => handleRowClick(issue.id)}
@@ -559,16 +526,9 @@ const IssueList: React.FC = () => {
                     <Calendar className="w-3.5 h-3.5 text-gray-400" />
                     {format(new Date(issue.createdAt), 'MM.dd', { locale: ko })}
                   </span>
-                  {overdueInfo && (
-                    <span className={`px-1.5 py-0.5 rounded text-xs font-medium border ${overdueInfo.className} flex items-center gap-1`}>
-                      {overdueInfo.icon}
-                      {overdueInfo.text}
-                    </span>
-                  )}
                 </div>
               </motion.div>
-            );
-          })
+          ))
         ) : (
           <motion.div
             className="bg-white rounded-xl shadow-sm border border-gray-200 text-center py-12 px-4"
@@ -594,13 +554,12 @@ const IssueList: React.FC = () => {
         <div className="bg-gray-50 border-b border-gray-200">
           <div className="grid grid-cols-12 gap-4 px-6 py-4 text-sm font-semibold text-gray-600 uppercase tracking-wide">
             <div className="col-span-1">이슈ID</div>
-            <div className="col-span-4">제목</div>
+            <div className="col-span-5">제목</div>
             <div className="col-span-2">상태</div>
             <div className="col-span-1">우선순위</div>
             <div className="col-span-1">참조자</div>
             <div className="col-span-1">등록자</div>
             <div className="col-span-1">등록일</div>
-            <div className="col-span-1">Dead Line</div>
           </div>
         </div>
 
@@ -619,7 +578,7 @@ const IssueList: React.FC = () => {
                 <div className="col-span-1">
                   <div className="text-gray-500 font-medium font-mono">{issue.id}</div>
                 </div>
-                <div className="col-span-4">
+                <div className="col-span-5">
                   <div className="flex-1">
                     <h3 className="font-semibold text-gray-800 hover:text-water-blue-600 transition-colors truncate">
                       {issue.title}
@@ -673,20 +632,6 @@ const IssueList: React.FC = () => {
                       {format(new Date(issue.createdAt), 'MM.dd', { locale: ko })}
                     </span>
                   </div>
-                </div>
-                <div className="col-span-1">
-                  {(() => {
-                    const overdueInfo = getOverdueStatus(issue);
-                    if (overdueInfo) {
-                      return (
-                        <span className={`px-2 py-1 rounded-md text-xs font-medium border ${overdueInfo.className} flex items-center space-x-1 inline-flex`}>
-                          {overdueInfo.icon}
-                          <span>{overdueInfo.text}</span>
-                        </span>
-                      );
-                    }
-                    return <span className="text-sm text-gray-400">-</span>;
-                  })()}
                 </div>
               </motion.div>
             ))}
