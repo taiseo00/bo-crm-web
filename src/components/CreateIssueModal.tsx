@@ -18,7 +18,6 @@ import {
   DialogContent,
   DialogDescription,
   DialogFooter,
-  DialogHeader,
   DialogTitle,
   VisuallyHidden,
 } from './ui/dialog';
@@ -29,7 +28,12 @@ interface CreateIssueModalProps {
 }
 
 const priorityToCode = (p: Priority): number => {
-  const map: Record<Priority, number> = { [Priority.LOW]: 0, [Priority.MEDIUM]: 1, [Priority.HIGH]: 2, [Priority.URGENT]: 3 };
+  const map = {
+    [Priority.LOW]: 0,
+    [Priority.MEDIUM]: 1,
+    [Priority.HIGH]: 2,
+    [Priority.URGENT]: 3,
+  } as Record<Priority, number>;
   return map[p] ?? 1;
 };
 
@@ -386,7 +390,7 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
               ticketId="new"
               currentAssignee={null}
               currentCC={selectedCC}
-              onAssignmentChange={(assignee, cc) => {
+              onAssignmentChange={(_assignee, cc) => {
                 setSelectedCC(cc);
               }}
               isOpen={isAssigneeModalOpen}
