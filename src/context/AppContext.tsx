@@ -22,7 +22,6 @@ interface AppContextType {
   updateIssue: (issueId: string, issueData: Partial<Issue>) => void;
   deleteIssue: (issueId: string) => void;
   updateIssueStatus: (issueId: string, status: IssueStatus, closedReason?: string) => void;
-  updateIssueAssignee: (issueId: string, assigneeId: string, assigneeName: string) => void;
   reopenTicket: (closedTicketId: string) => void;
 
   // Meeting Agendas
@@ -392,20 +391,6 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     }));
   };
 
-  const updateIssueAssignee = (issueId: string, assigneeId: string, assigneeName: string) => {
-    setIssues(prev => prev.map(issue => {
-      if (issue.id === issueId) {
-        return {
-          ...issue,
-          assigneeId,
-          assigneeName,
-          updatedAt: new Date()
-        };
-      }
-      return issue;
-    }));
-  };
-
   const updateIssue = (issueId: string, issueData: Partial<Issue>) => {
     setIssues(prev => prev.map(issue => {
       if (issue.id === issueId) {
@@ -717,7 +702,6 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
         updateIssue,
         deleteIssue,
         updateIssueStatus,
-        updateIssueAssignee,
         reopenTicket,
         meetingAgendas,
         addMeetingAgenda,

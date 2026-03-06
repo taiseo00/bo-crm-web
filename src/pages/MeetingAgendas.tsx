@@ -612,10 +612,6 @@ const MeetingAgendas: React.FC = () => {
           setIsModalOpen(false);
           setSelectedIssueId(null);
         }}
-        onIssueChange={(newIssueId) => {
-          setSelectedIssueId(newIssueId);
-          setIsModalOpen(true);
-        }}
       />
     </div>
   );

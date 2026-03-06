@@ -725,10 +725,6 @@ const IssueList: React.FC = () => {
           setIsModalOpen(false);
           setSelectedIssueId(null);
         }}
-        onIssueChange={(newIssueId) => {
-          setSelectedIssueId(newIssueId);
-          setIsModalOpen(true);
-        }}
       />
 
       {/* 이슈 등록 모달 */}

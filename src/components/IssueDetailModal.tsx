@@ -1,13 +1,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApp } from '../context/AppContext';
 import { completeApi, issuesApi, parseArray, parseObject } from '../lib/api/api';
 import { invalidateOnStatusChange } from '../lib/invalidateDashboard';
 import { useUserNames } from '../lib/hooks/useUserNames';
 import EditIssueModal from './EditIssueModal';
-import { IssueStatus, Priority, RankLevel, Rank, statusCodeToStatus, getIssueStatusLabel } from '../types';
+import { IssueStatus, Priority, Rank, statusCodeToStatus, getIssueStatusLabel } from '../types';
 import {
   User,
   Calendar as CalendarIcon,
@@ -44,13 +43,11 @@ interface IssueDetailModalProps {
   issueId: string | null;
   isOpen: boolean;
   onClose: () => void;
-  onIssueChange?: (newIssueId: string) => void; // 연관된 이슈 클릭 시 호출
 }
 
-const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, onClose, onIssueChange }) => {
-  const navigate = useNavigate();
+const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, onClose }) => {
   const queryClient = useQueryClient();
-  const { issues, updateIssueStatus, deleteIssue, updateIssue, updateIssueAssignee, reopenTicket, user, addMeetingAgenda, meetingAgendas, closedTickets } = useApp();
+  const { issues, updateIssueStatus, deleteIssue, updateIssue, reopenTicket, user, addMeetingAgenda, meetingAgendas, closedTickets } = useApp();
 
   // 모달 스택 관리 (이전 이슈 ID들의 히스토리)
   const [modalStack, setModalStack] = useState<string[]>([]);

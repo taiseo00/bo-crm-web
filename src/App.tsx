@@ -2,10 +2,8 @@ import React, { useState } from 'react';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { Provider } from 'react-redux';
 import { AppProvider } from './context/AppContext';
 import { ReactQueryProvider } from './lib/ReactQueryProvider';
-import { store } from './store/store';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
 import LoginPage from './pages/LoginPage';
@@ -58,8 +56,7 @@ function App() {
     <>
     <ToastContainer position="bottom-right" autoClose={5000} hideProgressBar={false} newestOnTop style={{ zIndex: 99999 }} />
     <ReactQueryProvider>
-      <Provider store={store}>
-        <Router basename="/cms">
+      <Router basename="/cms">
           <AppProvider>
             <Routes>
               {/* 로그인 페이지 */}
@@ -126,8 +123,7 @@ function App() {
               <Route path="*" element={<NotFound />} />
             </Routes>
           </AppProvider>
-        </Router>
-      </Provider>
+      </Router>
     </ReactQueryProvider>
     </>
   );
