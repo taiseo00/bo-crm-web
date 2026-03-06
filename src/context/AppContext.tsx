@@ -27,12 +27,10 @@ interface AppContextType {
   // Meeting Agendas
   meetingAgendas: MeetingAgenda[];
   addMeetingAgenda: (agenda: Omit<MeetingAgenda, 'id'>) => void;
-  updateMeetingAgenda: (agendaId: string, status: MeetingAgenda['status'], notes?: string) => void;
 
   // Internalizations
   internalizations: Internalization[];
   addInternalization: (internalization: Omit<Internalization, 'id'>) => void;
-  updateInternalization: (internalizationId: string, status: Internalization['status'], reason?: string) => void;
 
   // Closed Tickets (완료된 이슈 보관)
   closedTickets: ClosedTicket[];
@@ -479,53 +477,12 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     setMeetingAgendas(prev => [newAgenda, ...prev]);
   };
 
-  const updateMeetingAgenda = (agendaId: string, status: MeetingAgenda['status'], notes?: string) => {
-    const agenda = meetingAgendas.find(a => a.id === agendaId);
-    if (agenda) {
-      const issue = issues.find(i => i.id === agenda.issueId);
-      if (issue) {
-        // 회의 안건 상태에 따라 관련 이슈 상태도 업데이트
-        if (status === 'resolved') {
-          updateIssueStatus(agenda.issueId, IssueStatus.RESOLVED, notes);
-          // 회의 안건에서 완료된 경우 이슈 보관 (중복 방지를 위해 직접 보관)
-          if (isClosedStatus(IssueStatus.RESOLVED)) {
-            archiveTicket(issue, IssueStatus.RESOLVED, notes, 'meeting', agendaId);
-          }
-        }
-      }
-    }
-
-    setMeetingAgendas(prev => prev.map(agenda => {
-      if (agenda.id === agendaId) {
-        return {
-          ...agenda,
-          status,
-          notes
-        };
-      }
-      return agenda;
-    }));
-  };
-
   const addInternalization = (internalization: Omit<Internalization, 'id'>) => {
     const newInternalization: Internalization = {
       ...internalization,
       id: Date.now().toString()
     };
     setInternalizations(prev => [newInternalization, ...prev]);
-  };
-
-  const updateInternalization = (internalizationId: string, status: Internalization['status'], reason?: string) => {
-    setInternalizations(prev => prev.map(internalization => {
-      if (internalization.id === internalizationId) {
-        return {
-          ...internalization,
-          status,
-          reason
-        };
-      }
-      return internalization;
-    }));
   };
 
   // 알림 관련 함수
@@ -705,10 +662,8 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
         reopenTicket,
         meetingAgendas,
         addMeetingAgenda,
-        updateMeetingAgenda,
         internalizations,
         addInternalization,
-        updateInternalization,
         closedTickets,
         notifications,
         addNotification,
