@@ -139,15 +139,23 @@ const Dashboard: React.FC = () => {
     completedCount: 0,
     meetingCount: 0,
   };
-  const pendingCount = Math.max(0, apiCounts.totalCount - apiCounts.inProgressCount - apiCounts.meetingCount - apiCounts.completedCount);
-
   const stats = {
     total: apiCounts.totalCount,
-    pending: pendingCount,
+    pending: apiCounts.myCount ?? 0,
     inProgress: apiCounts.inProgressCount,
     meeting: apiCounts.meetingCount,
     resolved: apiCounts.completedCount,
   };
+
+  // 이슈 종합 카운트 로깅 (디버깅용)
+  useEffect(() => {
+    if (isDev && countsData != null) {
+      console.log('[Dashboard] 이슈 종합 카운트', {
+        apiCounts: { ...apiCounts },
+        stats: { total: stats.total, pending: stats.pending, inProgress: stats.inProgress, meeting: stats.meeting, resolved: stats.resolved },
+      });
+    }
+  }, [isDev, countsData, apiCounts.totalCount, apiCounts.myCount, apiCounts.inProgressCount, apiCounts.meetingCount, apiCounts.completedCount]);
 
   // 최근 이슈: 이슈 목록 API에서 내가 볼 수 있는 이슈만 필터 후 최근 4건
   const recentIssues = useMemo(() => {

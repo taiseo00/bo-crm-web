@@ -14,9 +14,12 @@ export function parseArray<T = unknown>(raw: unknown): T[] {
     Array.isArray(o.result) ? o.result :
     Array.isArray(o.items) ? o.items :
     Array.isArray(o.list) ? o.list :
+    Array.isArray(o.meetings) ? o.meetings :
     (o.data && typeof o.data === 'object' && Array.isArray((o.data as Record<string, unknown>).content))
       ? ((o.data as Record<string, unknown>).content as unknown[])
-      : [];
+      : (o.data && typeof o.data === 'object' && Array.isArray((o.data as Record<string, unknown>).meetings))
+        ? ((o.data as Record<string, unknown>).meetings as unknown[])
+        : [];
   return arr as T[];
 }
 
