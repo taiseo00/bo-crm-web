@@ -625,26 +625,6 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     }
   };
 
-  // 이메일 전송 함수 (임시 구현)
-  const sendEmailNotification = async (to: string, subject: string, body: string): Promise<void> => {
-    // TODO: 백엔드 API 호출 - mailplug 연동
-    // 현재는 콘솔에 출력 (개발용)
-    console.log(`[임시 이메일 전송]`);
-    console.log(`받는 사람: ${to}`);
-    console.log(`제목: ${subject}`);
-    console.log(`내용: ${body}`);
-    console.log('---');
-    
-    // 실제로는 다음과 같은 API 호출이 필요:
-    // await fetch('/api/notifications/email', {
-    //   method: 'POST',
-    //   headers: { 'Content-Type': 'application/json' },
-    //   body: JSON.stringify({ to, subject, body })
-    // });
-    
-    // 임시로 성공 시뮬레이션
-    return Promise.resolve();
-  };
 
   return (
     <AppContext.Provider
