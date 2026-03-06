@@ -153,8 +153,6 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
   const agendaNote = meetingAgenda?.notes;
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteConfirmStep, setDeleteConfirmStep] = useState<1 | 2>(1);
-  const [showCompletionModal, setShowCompletionModal] = useState(false);
-  const [completionReason, setCompletionReason] = useState('');
   const [showMeetingModal, setShowMeetingModal] = useState(false);
   const [meetingNote, setMeetingNote] = useState('');
   const [isMeetingSubmitting, setIsMeetingSubmitting] = useState(false);
@@ -162,6 +160,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
   const [showStartProcessingModal, setShowStartProcessingModal] = useState(false);
   const [showRevertToPendingModal, setShowRevertToPendingModal] = useState(false);
   const [showReopenModal, setShowReopenModal] = useState(false);
+  const [showCompleteConfirmModal, setShowCompleteConfirmModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [relatedIssuesSlideIndex, setRelatedIssuesSlideIndex] = useState(0);
   const [showCompletionAnimation, setShowCompletionAnimation] = useState(false);
@@ -190,14 +189,13 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
   useEffect(() => {
     if (!isOpen) {
       setShowDeleteModal(false);
-      setShowCompletionModal(false);
-      setCompletionReason('');
       setShowMeetingModal(false);
       setMeetingNote('');
       setIsMeetingSubmitting(false);
       setShowStartProcessingModal(false);
       setShowRevertToPendingModal(false);
       setShowReopenModal(false);
+      setShowCompleteConfirmModal(false);
       setShowEditModal(false);
       setShowCompletionAnimation(false);
       setIsClosing(false);
@@ -309,22 +307,19 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
 
   const handleCompleteClick = () => {
     if (issue?.status === IssueStatus.IN_PROGRESS) {
-      setShowCompletionModal(true);
+      setShowCompleteConfirmModal(true);
     }
   };
 
   const handleCompleteConfirm = async () => {
-    if (!completionReason.trim() || !issue) {
-      alert('완료 사유를 입력해주세요.');
-      return;
-    }
+    if (!issue || issue.status !== IssueStatus.IN_PROGRESS) return;
 
-    setShowCompletionModal(false);
+    setShowCompleteConfirmModal(false);
     setShowCompletionAnimation(true);
 
     try {
-      await issuesApi.complete(issue.id, { reason: completionReason.trim() });
-      updateIssueStatus(issue.id, IssueStatus.RESOLVED, completionReason);
+      await issuesApi.complete(issue.id);
+      updateIssueStatus(issue.id, IssueStatus.RESOLVED);
       invalidateOnStatusChange(queryClient, issue.id);
     } catch (err: unknown) {
       const axiosErr = err as { response?: { status?: number; data?: unknown } };
@@ -336,11 +331,9 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
           : '완료 처리에 실패했습니다. 다시 시도해주세요.';
       alert(msg);
       setShowCompletionAnimation(false);
-      setShowCompletionModal(true);
+      setShowCompleteConfirmModal(true);
       return;
     }
-
-    setCompletionReason('');
     
     // 모달 페이드아웃 시작
     setTimeout(() => {
@@ -1153,44 +1146,28 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
         </DialogContent>
       </Dialog>
 
-      {/* 완료 사유 입력 모달 */}
-      <Dialog open={showCompletionModal} onOpenChange={setShowCompletionModal}>
+      {/* 완료 확인 모달 */}
+      <Dialog open={showCompleteConfirmModal} onOpenChange={setShowCompleteConfirmModal}>
         <DialogContent className="sm:max-w-[500px] z-[10002]">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <CheckCircle2 className="w-5 h-5 text-green-600" />
-              이슈 완료 처리
+              이슈 완료
             </DialogTitle>
             <DialogDescription>
-              이 이슈을 어떻게 완료했는지 설명해주세요.
+              정말 이슈를 완료하시겠습니까?
             </DialogDescription>
           </DialogHeader>
-          <div className="py-4">
-            <textarea
-              className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-water-blue-500 focus:border-transparent resize-none transition-all"
-              rows={5}
-              placeholder="내용을 입력하세요..."
-              value={completionReason}
-              onChange={(e) => setCompletionReason(e.target.value)}
-            />
-            {!completionReason.trim() && (
-              <p className="text-xs text-red-500 mt-2">완료 내용을 입력해주세요.</p>
-            )}
-          </div>
           <DialogFooter>
             <button
-              onClick={() => {
-                setShowCompletionModal(false);
-                setCompletionReason('');
-              }}
+              onClick={() => setShowCompleteConfirmModal(false)}
               className="px-4 py-2 text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors font-medium"
             >
               취소
             </button>
             <button
               onClick={handleCompleteConfirm}
-              disabled={!completionReason.trim()}
-              className="px-4 py-2 bg-water-blue-600 text-white rounded-lg hover:bg-water-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium flex items-center gap-2"
+              className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-medium flex items-center gap-2"
             >
               <CheckCircle2 className="w-4 h-4" />
               완료하기
