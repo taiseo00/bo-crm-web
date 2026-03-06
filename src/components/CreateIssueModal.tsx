@@ -2,8 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { useApp } from '../context/AppContext';
-import { issuesApi, parseArray } from '../lib/api/api';
-import { invalidateOnStatusChange } from '../lib/invalidateDashboard';
+import { issuesApi, parseArray } from '../api';
+import { invalidateOnStatusChange } from '../query/invalidateDashboard';
 import { Priority, Rank } from '../types';
 
 interface CategoryItem {

@@ -5,7 +5,7 @@ import { useApp } from '../context/AppContext';
 import NotificationSlideModal from './NotificationSlideModal';
 import ProfileSlideModal from './ProfileSlideModal';
 import { useNavigate } from 'react-router-dom';
-import { dashboardApi, parseObject } from '../lib/api/api';
+import { dashboardApi, parseObject } from '../api';
 
 interface HeaderProps {
   title: string;

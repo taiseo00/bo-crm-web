@@ -5,7 +5,7 @@ import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import type { Issue, Opinion } from '../types';
 import { useApp } from '../context/AppContext';
-import { issuesApi } from '../lib/api/api';
+import { issuesApi } from '../api';
 import {
   Dialog,
   DialogContent,

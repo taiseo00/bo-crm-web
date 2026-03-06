@@ -2,7 +2,7 @@
  * 대시보드 API - 인터페이스 정의서 I001
  */
 
-import { apiClient } from './index';
+import { apiClient } from './client';
 
 export const dashboardApi = {
   /** I001_IFD_001 - 총 이슈 개수 조회 */

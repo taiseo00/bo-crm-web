@@ -4,7 +4,7 @@
  */
 import { useCallback, useMemo } from 'react';
 import { useQueries } from '@tanstack/react-query';
-import { gatewayApi, parseArray, parseObject } from '../api/api';
+import { gatewayApi, parseArray, parseObject } from '../api';
 
 type UserItem = { userSid?: number; userId?: string; userName?: string };
 

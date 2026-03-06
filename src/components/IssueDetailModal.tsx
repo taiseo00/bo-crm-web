@@ -2,9 +2,9 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApp } from '../context/AppContext';
-import { completeApi, issuesApi, parseArray, parseObject } from '../lib/api/api';
-import { invalidateOnStatusChange } from '../lib/invalidateDashboard';
-import { useUserNames } from '../lib/hooks/useUserNames';
+import { completeApi, issuesApi, parseArray, parseObject } from '../api';
+import { invalidateOnStatusChange } from '../query/invalidateDashboard';
+import { useUserNames } from '../hooks/useUserNames';
 import EditIssueModal from './EditIssueModal';
 import { IssueStatus, Priority, Rank, statusCodeToStatus, getIssueStatusLabel } from '../types';
 import {

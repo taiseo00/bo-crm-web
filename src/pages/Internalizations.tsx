@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useApp } from '../context/AppContext';
-import { completeApi, gatewayApi, parseArray } from '../lib/api/api';
+import { completeApi, gatewayApi, parseArray } from '../api';
 import { IssueStatus, Priority, StatusCode, getIssueStatusLabel } from '../types';
 import { Archive, FileText, User, CheckCircle2, Search, Filter } from 'lucide-react';
 import { format } from 'date-fns';
@@ -129,8 +129,7 @@ const Internalizations: React.FC = () => {
       // 검색어 필터
       const matchesSearch =
         ticket.issueTitle.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        ticket.issueDescription.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        ticket.closedReason?.toLowerCase().includes(searchTerm.toLowerCase());
+        ticket.issueDescription.toLowerCase().includes(searchTerm.toLowerCase()) ;
 
       // 상태 필터
       const matchesStatus = filterStatus === 'all' || ticket.finalStatus === filterStatus;

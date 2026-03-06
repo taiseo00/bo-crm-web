@@ -1,9 +1,9 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApp } from '../context/AppContext';
-import { meetingsApi, parseArray } from '../lib/api/api';
-import { invalidateOnStatusChange } from '../lib/invalidateDashboard';
-import { useUserNames } from '../lib/hooks/useUserNames';
+import { meetingsApi, parseArray } from '../api';
+import { invalidateOnStatusChange } from '../query/invalidateDashboard';
+import { useUserNames } from '../hooks/useUserNames';
 import { Priority, IssueStatus, RankLevel } from '../types';
 import { Calendar as CalendarIcon, CheckCircle2, FileText, Clock, Search, Filter, ArrowUpDown, X, User, Paperclip, Link as LinkIcon, ExternalLink, ArrowLeft } from 'lucide-react';
 import { format } from 'date-fns';

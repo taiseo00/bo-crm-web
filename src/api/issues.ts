@@ -2,7 +2,7 @@
  * 이슈 API - 인터페이스 정의서 I002, I003
  */
 
-import { apiClient } from './index';
+import { apiClient } from './client';
 
 export const issuesApi = {
   /** I002_IFD_001 - 모든 이슈 조회 */

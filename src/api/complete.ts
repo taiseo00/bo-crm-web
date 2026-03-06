@@ -2,7 +2,7 @@
  * 완료된 이슈 API - 인터페이스 정의서 I005
  */
 
-import { apiClient } from './index';
+import { apiClient } from './client';
 
 export const completeApi = {
   /** I005_IFD_001 - 완료된 이슈 조회 */

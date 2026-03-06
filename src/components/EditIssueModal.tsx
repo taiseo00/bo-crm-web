@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useApp } from '../context/AppContext';
-import { issuesApi } from '../lib/api/api';
-import { invalidateOnStatusChange } from '../lib/invalidateDashboard';
+import { issuesApi } from '../api';
+import { invalidateOnStatusChange } from '../query/invalidateDashboard';
 import { Priority, Rank } from '../types';
 import { Save, X, Upload, Link as LinkIcon, Paperclip, File } from 'lucide-react';
 import { AssigneeAssignment } from './AssigneeAssignment';

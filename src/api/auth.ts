@@ -1,5 +1,4 @@
 import axios from 'axios';
-import type { User } from '../types';
 
 // CORS 회피: /gateway → proxy-server → 백엔드
 const LOGIN_URL = import.meta.env.VITE_LOGIN_URL ?? '/gateway/sis-api-op/user/login';

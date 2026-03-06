@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useApp } from '../context/AppContext';
-import { useUserNames } from '../lib/hooks/useUserNames';
+import { useUserNames } from '../hooks/useUserNames';
 import { IssueStatus, statusCodeToStatus, getIssueStatusLabel } from '../types';
 import { Droplets, FileText, Clock, CheckCircle2, TrendingUp, Calendar as CalendarIcon } from 'lucide-react';
 import { format } from 'date-fns';
@@ -10,7 +10,7 @@ import { ko } from 'date-fns/locale';
 import { motion } from 'framer-motion';
 import Calendar from '../components/Calendar';
 import IssueDetailModal from '../components/IssueDetailModal';
-import { dashboardApi, issuesApi, meetingsApi, parseArray, parseObject } from '../lib/api/api';
+import { dashboardApi, issuesApi, meetingsApi, parseArray, parseObject } from '../api';
 
 const Dashboard: React.FC = () => {
   const navigate = useNavigate();

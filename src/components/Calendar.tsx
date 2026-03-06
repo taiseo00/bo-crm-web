@@ -6,8 +6,8 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { motion } from 'framer-motion';
 import type { Issue, User } from '../types';
 import { Rank, statusCodeToStatus } from '../types';
-import { dashboardApi, parseArray } from '../lib/api/api';
-import type { CalendarStatsItem, CalendarIssueItem } from '../lib/api/types';
+import { dashboardApi, parseArray } from '../api';
+import type { CalendarStatsItem, CalendarIssueItem } from '../api/types';
 import DateIssuesSlideModal from './DateIssuesSlideModal';
 
 interface CalendarProps {

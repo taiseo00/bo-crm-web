@@ -2,11 +2,11 @@ import React, { createContext, useContext, useState, useEffect, type ReactNode }
 import { useQueryClient } from '@tanstack/react-query';
 import type { User, Issue, MeetingAgenda, Internalization, ClosedTicket, Notification } from '../types';
 import { IssueStatus, Rank, getIssueStatusLabel } from '../types';
-import { loginApi } from '../lib/authApi';
-import { gatewayApi, parseOne } from '../lib/api/api';
-import { invalidateOnStatusChange } from '../lib/invalidateDashboard';
+import { loginApi } from '../api/auth';
+import { gatewayApi, parseOne } from '../api';
+import { invalidateOnStatusChange } from '../query/invalidateDashboard';
 import { toast } from 'react-toastify';
-import { subscribeNotificationSse, closeNotificationSse } from '../lib/notificationSse';
+import { subscribeNotificationSse, closeNotificationSse } from '../notifications/notificationSse';
 
 interface AppContextType {
   // Auth

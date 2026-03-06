@@ -1,8 +1,8 @@
 import React, { useState, useMemo, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useAssignTicket } from '../lib/mutations'
+import { useAssignTicket } from '../query/mutations'
 import { useApp } from '../context/AppContext'
-import { gatewayApi, parseArray } from '../lib/api/api'
+import { gatewayApi, parseArray } from '../api'
 import { Search, X, RefreshCw, Loader2 } from 'lucide-react'
 import {
   Dialog,

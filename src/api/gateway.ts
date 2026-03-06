@@ -2,7 +2,7 @@
  * Gateway API - 유저 관련 (main.ksmartpia.kr)
  */
 
-import { gatewayClient } from './index';
+import { gatewayClient } from './client';
 
 export const gatewayApi = {
   /** userId로 단건 조회 (size 대신 사용) */

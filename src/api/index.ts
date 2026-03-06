@@ -3,7 +3,7 @@
  * 인터페이스 정의서 v1.2 기반
  */
 
-export { apiClient, gatewayClient } from './index';
+export { apiClient, gatewayClient } from './client';
 export { dashboardApi } from './dashboard';
 export { issuesApi } from './issues';
 export { meetingsApi } from './meetings';
