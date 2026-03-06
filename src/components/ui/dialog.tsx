@@ -70,10 +70,11 @@ const DialogContent = React.forwardRef<
   const finalOverlayOpacity = overlayOpacity !== undefined ? overlayOpacity : 1;
 
   // 좁은 화면: 항상 뷰포트 중앙 (translate로 정확히 중앙 정렬)
+  // 이슈 상세 모달: 좌측 사이드바(16rem) 제외 영역 기준 중앙 = 50vw (content 영역 중심과 동일)
   const positionStyle = isNarrow
     ? { left: '50%' as const, top: '50%' as const, transform: 'translate(-50%, -50%)' as const }
       : (className?.includes('issue-detail-modal')
-      ? { left: 'calc(50% + 7.1rem)' as const, top: '50%' as const }
+      ? { left: '50%' as const, top: '50%' as const, transform: 'translate(-50%, -50%)' as const }
       : className?.includes('max-w-4xl') || className?.includes('max-w-[1344px]')
         ? { left: 'calc(50% - 34rem)' as const, top: '5%' as const, transform: 'translateY(-50%)' as const }
         : className?.includes('max-w-[1050px]')
