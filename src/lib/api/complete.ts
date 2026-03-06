@@ -1,5 +1,5 @@
 /**
- * 완료된 티켓 API - 인터페이스 정의서 I005
+ * 완료된 이슈 API - 인터페이스 정의서 I005
  */
 
 import { apiClient } from './index';

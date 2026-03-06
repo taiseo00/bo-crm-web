@@ -413,12 +413,12 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
     }
   };
 
-  // 티켓 재오픈 확인 모달 표시
+  // 이슈 재오픈 확인 모달 표시
   const handleReopenTicketClick = () => {
     setShowReopenModal(true);
   };
 
-  // 티켓 재오픈 핸들러 (API reopen 호출 후 화면 갱신)
+  // 이슈 재오픈 핸들러 (API reopen 호출 후 화면 갱신)
   const handleReopenTicket = async () => {
     if (!issue) return;
     setShowReopenModal(false);
@@ -661,7 +661,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                     <span className="sm:hidden">회의</span>
                   </button>
                 )}
-                {/* 수정 버튼 (완료된 티켓에서는 숨김, super_admin 또는 참조자 또는 생성자만 가능) */}
+                {/* 수정 버튼 (완료된 이슈에서는 숨김, super_admin 또는 참조자 또는 생성자만 가능) */}
                 {issue.status !== IssueStatus.RESOLVED && user && (user.role === 'super_admin' || isReporter() || isUserInCC()) && (
                   <button
                     onClick={() => setShowEditModal(true)}
@@ -671,7 +671,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                     <span>수정</span>
                   </button>
                 )}
-                {/* 삭제 버튼 (완료된 티켓에서는 숨김, super_admin 또는 참조자 또는 생성자만 가능) */}
+                {/* 삭제 버튼 (완료된 이슈에서는 숨김, super_admin 또는 참조자 또는 생성자만 가능) */}
                 {issue.status !== IssueStatus.RESOLVED && user && (user.role === 'super_admin' || isReporter() || isUserInCC()) && (
                   <button
                     onClick={() => setShowDeleteModal(true)}
@@ -923,7 +923,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                 {/* 상태 표시 및 완료 버튼 */}
                 <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-5 w-full">
                   <div className="flex items-center gap-2 mb-4">
-                    <h3 className="text-base font-semibold text-gray-800">티켓 상태</h3>
+                    <h3 className="text-base font-semibold text-gray-800">이슈 상태</h3>
                     {/* 재오픈 배지 */}
                     {issue.reopened && (
                       <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-800 border border-orange-300">
@@ -1006,7 +1006,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                   {/* 버튼 영역 - 상태에 따라 슬라이드 전환 효과 */}
                   <div className="border-t border-gray-200 pt-4 relative overflow-hidden min-h-[60px]">
                     <AnimatePresence mode="wait" initial={false}>
-                      {/* 재오픈 버튼 (완료된 티켓일 때만) */}
+                      {/* 재오픈 버튼 (완료된 이슈일 때만) */}
                       {issue.status === IssueStatus.RESOLVED && user && (user.role === 'super_admin' || isReporter() || isUserInCC()) && (
                         <motion.div
                           key="reopen-button"
@@ -1081,11 +1081,11 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                   {/* 상태 설명 */}
                   <div className="mt-4 text-xs text-gray-500">
                     {issue.status === IssueStatus.PENDING && (issue.cc?.length ? '처리 시작 버튼을 클릭하여 시작하세요.' : isReporter() ? '작성자가 직접 처리할 수 있습니다.' : '참조자가 배정되지 않았습니다.')}
-                    {issue.status === IssueStatus.IN_PROGRESS && '티켓을 완료하려면 완료 처리 버튼을 클릭하세요.'}
+                    {issue.status === IssueStatus.IN_PROGRESS && '이슈을 완료하려면 완료 처리 버튼을 클릭하세요.'}
                     {issue.status === IssueStatus.MEETING && '주간 회의에서 처리될 예정입니다.'}
-                    {issue.status === IssueStatus.RESOLVED && !issue.reopened && '이 티켓은 완료되었습니다.'}
-                    {issue.status === IssueStatus.RESOLVED && issue.reopened && '이 티켓은 재오픈되었습니다.'}
-                    {issue.reopened && issue.status !== IssueStatus.RESOLVED && '재오픈된 티켓입니다. 이슈 제기 상태부터 다시 시작합니다.'}
+                    {issue.status === IssueStatus.RESOLVED && !issue.reopened && '이 이슈은 완료되었습니다.'}
+                    {issue.status === IssueStatus.RESOLVED && issue.reopened && '이 이슈은 재오픈되었습니다.'}
+                    {issue.reopened && issue.status !== IssueStatus.RESOLVED && '재오픈된 이슈입니다. 이슈 제기 상태부터 다시 시작합니다.'}
                   </div>
 
                   {/* 회의 안건 첨언 확인 버튼 */}
@@ -1164,10 +1164,10 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <CheckCircle2 className="w-5 h-5 text-green-600" />
-              티켓 완료 처리
+              이슈 완료 처리
             </DialogTitle>
             <DialogDescription>
-              이 티켓을 어떻게 완료했는지 설명해주세요.
+              이 이슈을 어떻게 완료했는지 설명해주세요.
             </DialogDescription>
           </DialogHeader>
           <div className="py-4">
@@ -1210,15 +1210,15 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <RotateCw className="w-5 h-5 text-orange-600" />
-              티켓 재오픈
+              이슈 재오픈
             </DialogTitle>
             <DialogDescription>
-              정말 티켓을 재오픈하시겠습니까?
+              정말 이슈을 재오픈하시겠습니까?
             </DialogDescription>
           </DialogHeader>
           <div className="py-4">
             <p className="text-sm text-gray-700">
-              재오픈된 티켓은 이슈 제기 상태부터 다시 시작하며, 재오픈 상태는 계속 유지됩니다.
+              재오픈된 이슈은 이슈 제기 상태부터 다시 시작하며, 재오픈 상태는 계속 유지됩니다.
             </p>
           </div>
           <DialogFooter>
@@ -1248,7 +1248,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
               회의 안건 첨언
             </DialogTitle>
             <DialogDescription>
-              이 티켓을 회의 안건으로 등록할 때 작성된 첨언입니다.
+              이 이슈을 회의 안건으로 등록할 때 작성된 첨언입니다.
             </DialogDescription>
           </DialogHeader>
           <div className="py-4">
@@ -1287,12 +1287,12 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
               처리 시작 확인
             </DialogTitle>
             <DialogDescription>
-              이 티켓을 처리중 상태로 변경하시겠습니까?
+              이 이슈을 처리중 상태로 변경하시겠습니까?
             </DialogDescription>
           </DialogHeader>
           <div className="py-4">
             <p className="text-sm text-gray-700">
-              티켓이 처리중 상태로 변경되며, 작업을 시작할 준비가 되었음을 의미합니다.
+              이슈이 처리중 상태로 변경되며, 작업을 시작할 준비가 되었음을 의미합니다.
             </p>
           </div>
           <DialogFooter>
@@ -1322,12 +1322,12 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
               대기 상태로 되돌리기 확인
             </DialogTitle>
             <DialogDescription>
-              이 티켓을 대기 상태로 되돌리시겠습니까?
+              이 이슈을 대기 상태로 되돌리시겠습니까?
             </DialogDescription>
           </DialogHeader>
           <div className="py-4">
             <p className="text-sm text-gray-700">
-              티켓이 대기 상태로 변경되며, 다시 처리 시작할 수 있습니다.
+              이슈이 대기 상태로 변경되며, 다시 처리 시작할 수 있습니다.
             </p>
           </div>
           <DialogFooter>
@@ -1357,7 +1357,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
               회의 안건 등록
             </DialogTitle>
             <DialogDescription>
-              이 티켓을 회의 안건으로 등록합니다. 왜 회의 안건으로 넘겼는지 첨언을 추가할 수 있습니다.
+              이 이슈을 회의 안건으로 등록합니다. 왜 회의 안건으로 넘겼는지 첨언을 추가할 수 있습니다.
             </DialogDescription>
           </DialogHeader>
           <div className="py-4">

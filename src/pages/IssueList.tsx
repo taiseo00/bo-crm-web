@@ -96,7 +96,7 @@ const IssueList: React.FC = () => {
       // 카테고리 필터
       const matchesCategory = filterCategory === 'all' || issue.category === filterCategory;
 
-      // 권한 체크 (총괄 관리자는 모든 티켓 확인 가능, 그 외는 생성자/참조자만)
+      // 권한 체크 (총괄 관리자는 모든 이슈 확인 가능, 그 외는 생성자/참조자만)
       // API는 userId 사용, user.id/user.username 둘 다 비교
       const canView = user && (
         user.role === 'super_admin' ||
@@ -175,7 +175,7 @@ const IssueList: React.FC = () => {
   // Overdue 표시
   const getOverdueStatus = (issue: Issue) => {
     if (isTerminalState(issue.status as any)) {
-      return null; // 종료된 티켓은 표시하지 않음
+      return null; // 종료된 이슈는 표시하지 않음
     }
 
     const createdAt = new Date(issue.createdAt);

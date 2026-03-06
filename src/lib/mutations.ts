@@ -8,7 +8,7 @@ const apiCall = async (url: string, options?: RequestInit) => {
   return Promise.resolve({ success: true })
 }
 
-// 티켓 상태 변경 mutation
+// 이슈 상태 변경 mutation
 export const useUpdateTicketStatus = () => {
   const queryClient = useQueryClient()
 
@@ -28,7 +28,7 @@ export const useUpdateTicketStatus = () => {
       queryClient.invalidateQueries({ queryKey: ['tickets'] })
       queryClient.invalidateQueries({ queryKey: ['ticket', ticketId] })
 
-      toast.success('티켓 상태가 성공적으로 변경되었습니다.')
+      toast.success('이슈 상태가 성공적으로 변경되었습니다.')
     },
     onError: (error) => {
       console.error('Status update failed:', error)
@@ -36,7 +36,7 @@ export const useUpdateTicketStatus = () => {
   })
 }
 
-// 티켓 삭제 mutation
+// 이슈 삭제 mutation
 export const useDeleteTicket = () => {
   const queryClient = useQueryClient()
 
@@ -52,12 +52,12 @@ export const useDeleteTicket = () => {
     },
     onError: (error) => {
       console.error('Delete failed:', error)
-      toast.error('티켓 삭제에 실패했습니다.')
+      toast.error('이슈 삭제에 실패했습니다.')
     },
   })
 }
 
-// 티켓 담당자/참조자 배정 mutation
+// 이슈 담당자/참조자 배정 mutation
 export const useAssignTicket = () => {
   const queryClient = useQueryClient()
 
@@ -90,7 +90,7 @@ export const useAssignTicket = () => {
   })
 }
 
-// 티켓 생성 mutation
+// 이슈 생성 mutation
 export const useCreateTicket = () => {
   const queryClient = useQueryClient()
 

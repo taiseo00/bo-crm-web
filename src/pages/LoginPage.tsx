@@ -88,7 +88,7 @@ const LoginPage: React.FC = () => {
             animate={{ opacity: 1 }}
             transition={{ delay: 0.5, duration: 0.4 }}
           >
-            이슈 티켓 매니지먼트 시스템
+            이슈 매니지먼트 시스템
           </motion.p>
         </motion.div>
 

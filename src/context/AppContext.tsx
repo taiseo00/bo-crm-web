@@ -35,7 +35,7 @@ interface AppContextType {
   addInternalization: (internalization: Omit<Internalization, 'id'>) => void;
   updateInternalization: (internalizationId: string, status: Internalization['status'], reason?: string) => void;
 
-  // Closed Tickets (완료된 티켓 보관)
+  // Closed Tickets (완료된 이슈 보관)
   closedTickets: ClosedTicket[];
 
   // Notifications
@@ -268,13 +268,13 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     };
     setIssues(prev => [newIssue, ...prev]);
 
-    // 알림 전송: 티켓 참조자들에게 티켓 생성 알림
+    // 알림 전송: 이슈 참조자들에게 이슈 생성 알림
     const notifyUsers = (issueData.cc || []).map(cc => cc.id);
     notifyUsers.forEach(userId => {
       addNotification({
         type: 'TICKET_CREATED',
-        title: '새로운 티켓이 생성되었습니다',
-        message: `${issueData.reporterName}님이 "${newIssue.title}" 티켓을 생성했습니다.`,
+        title: '새로운 이슈가 생성되었습니다',
+        message: `${issueData.reporterName}님이 "${newIssue.title}" 이슈를 생성했습니다.`,
         issueId: newIssue.id,
         issueTitle: newIssue.title,
         userId
@@ -282,15 +282,15 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     });
   };
 
-  // 티켓 종료 상태인지 확인
+  // 이슈 종료 상태인지 확인
   const isClosedStatus = (status: IssueStatus): boolean => {
     return status === IssueStatus.RESOLVED;
   };
 
-  // 티켓을 보관소에 추가하는 함수
+  // 이슈를 보관소에 추가하는 함수
   const archiveTicket = (issue: Issue, finalStatus: IssueStatus, closedReason?: string, source: 'issue' | 'meeting' = 'issue', meetingAgendaId?: string) => {
     setClosedTickets(prev => {
-      // 이미 보관된 티켓인지 확인 (중복 방지)
+      // 이미 보관된 이슈인지 확인 (중복 방지)
       const existingTicket = prev.find(t => t.issueId === issue.id && t.finalStatus === finalStatus);
       if (existingTicket) {
         return prev; // 이미 보관된 경우 스킵
@@ -342,8 +342,8 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     notifyUsers.forEach(userId => {
       addNotification({
         type: 'STATUS_CHANGED',
-        title: '티켓 상태가 변경되었습니다',
-        message: `"${currentIssue.title}" 티켓의 상태가 "${statusText}"로 변경되었습니다.`,
+        title: '이슈 상태가 변경되었습니다',
+        message: `"${currentIssue.title}" 이슈의 상태가 "${statusText}"로 변경되었습니다.`,
         issueId: currentIssue.id,
         issueTitle: currentIssue.title,
         userId
@@ -381,7 +381,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
           }
         }
 
-        // 종료 상태로 변경된 경우 티켓 보관
+        // 종료 상태로 변경된 경우 이슈 보관
         if (isClosedStatus(status)) {
           archiveTicket(updatedIssue, status, closedReason, 'issue');
         }
@@ -427,9 +427,9 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     setInternalizations(prev => prev.filter(internalization => internalization.issueId !== issueId));
   };
 
-  // 티켓 재오픈 함수
+  // 이슈 재오픈 함수
   const reopenTicket = (closedTicketId: string) => {
-    // closedTickets에서 티켓 찾기
+    // closedTickets에서 이슈 찾기
     const closedTicket = closedTickets.find(t => t.id === closedTicketId);
     if (!closedTicket) return;
 
@@ -477,8 +477,8 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     notifyUsers.forEach(userId => {
       addNotification({
         type: 'STATUS_CHANGED',
-        title: '티켓이 재오픈되었습니다',
-        message: `"${closedTicket.issueTitle}" 티켓이 재오픈되었습니다.`,
+        title: '이슈가 재오픈되었습니다',
+        message: `"${closedTicket.issueTitle}" 이슈가 재오픈되었습니다.`,
         issueId: closedTicket.issueId,
         issueTitle: closedTicket.issueTitle,
         userId
@@ -502,7 +502,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
         // 회의 안건 상태에 따라 관련 이슈 상태도 업데이트
         if (status === 'resolved') {
           updateIssueStatus(agenda.issueId, IssueStatus.RESOLVED, notes);
-          // 회의 안건에서 완료된 경우 티켓 보관 (중복 방지를 위해 직접 보관)
+          // 회의 안건에서 완료된 경우 이슈 보관 (중복 방지를 위해 직접 보관)
           if (isClosedStatus(IssueStatus.RESOLVED)) {
             archiveTicket(issue, IssueStatus.RESOLVED, notes, 'meeting', agendaId);
           }

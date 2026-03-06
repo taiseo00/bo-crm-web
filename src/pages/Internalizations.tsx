@@ -80,7 +80,7 @@ const Internalizations: React.FC = () => {
   const getReporterId = (r: CompleteItem) =>
     r.userId ?? r.createdBy ?? r.reporterId ?? r.user_id ?? r.created_by ?? r.reporter_id ?? r.user?.userId ?? r.user?.user_id ?? '';
 
-  // 완료된 티켓: API 우선, 없으면 로컬 (userId → userName)
+  // 완료된 이슈: API 우선, 없으면 로컬 (userId → userName)
   // statusCode 20=COMPLETED(완료)만 표시
   const closedTickets = useMemo(() => {
     if (completeData?.length) {
@@ -113,7 +113,7 @@ const Internalizations: React.FC = () => {
   const [selectedIssueId, setSelectedIssueId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  // 권한 체크: 사용자가 볼 수 있는 티켓만 필터링
+  // 권한 체크: 사용자가 볼 수 있는 이슈만 필터링
   const canViewTicket = (_ticket: typeof closedTickets[0]) => {
     if (!user) return false;
     // 원본 이슈의 readLevel을 확인할 수 없으므로 모든 사용자가 볼 수 있도록 함
@@ -255,7 +255,7 @@ const Internalizations: React.FC = () => {
         </div>
       </motion.div>
 
-      {/* 완료된 티켓 목록 - 게시판 형식 */}
+      {/* 완료된 이슈 목록 - 게시판 형식 */}
       <motion.div
         className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden"
         initial={{ opacity: 0, y: 20 }}
@@ -368,11 +368,11 @@ const Internalizations: React.FC = () => {
         ) : (
           <div className="p-12 text-center">
             <Archive className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-            <h3 className="text-lg font-semibold text-gray-800 mb-2">완료된 티켓이 없습니다</h3>
+            <h3 className="text-lg font-semibold text-gray-800 mb-2">완료된 이슈가 없습니다</h3>
             <p className="text-gray-500">
               {searchTerm || filterStatus !== 'all' || filterSource !== 'all'
-                ? '검색 조건에 맞는 완료된 티켓이 없습니다.'
-                : '아직 완료된 티켓이 없습니다. 이슈 목록이나 주간 회의에서 티켓을 종료하면 여기에 보관됩니다.'}
+                ? '검색 조건에 맞는 완료된 이슈가 없습니다.'
+                : '아직 완료된 이슈가 없습니다. 이슈 목록이나 주간 회의에서 이슈를 종료하면 여기에 보관됩니다.'}
             </p>
           </div>
         )}

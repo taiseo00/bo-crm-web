@@ -234,7 +234,7 @@ const MeetingAgendas: React.FC = () => {
   const canViewMeetingAgenda = (issue: any) => {
     if (!user) return false;
     
-    // 총괄 관리자는 모든 티켓 조회 가능
+    // 총괄 관리자는 모든 이슈 조회 가능
     if (user.role === 'super_admin') return true;
     
     // 작성자인지 확인
@@ -277,7 +277,7 @@ const MeetingAgendas: React.FC = () => {
 
   const { getUserName } = useUserNames(userIds);
 
-  // 회의 티켓: API 우선, 없으면 로컬(MEETING 상태 이슈) (userId → userName)
+  // 회의 이슈: API 우선, 없으면 로컬(MEETING 상태 이슈) (userId → userName)
   const meetingTickets = useMemo(() => {
     if (meetingsData?.length) {
       return meetingsData
@@ -339,7 +339,7 @@ const MeetingAgendas: React.FC = () => {
     return filtered;
   }, [meetingTickets, searchTerm, sortBy, sortOrder]);
 
-  // 선택된 티켓
+  // 선택된 이슈
   const selectedTicket = selectedId ? filteredAndSortedTickets.find(t => t.id === selectedId) : null;
   const selectedAgenda = selectedTicket ? meetingAgendas.find(a => a.issueId === selectedTicket.id) : null;
   const selectedIndex = selectedTicket ? filteredAndSortedTickets.findIndex(t => t.id === selectedId) : -1;
@@ -580,7 +580,7 @@ const MeetingAgendas: React.FC = () => {
               회의 완료 처리
             </DialogTitle>
             <DialogDescription>
-              이 티켓을 완료 처리하시겠습니까?
+              이 이슈를 완료 처리하시겠습니까?
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

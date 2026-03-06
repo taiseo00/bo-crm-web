@@ -19,7 +19,7 @@ interface IssueCommentsProps {
   issue: Issue;
   user: { id: string; name: string } | null;
   initialComments?: Opinion[]; // API 이슈 상세 조회 응답의 comments
-  isReadOnly?: boolean; // 읽기 전용 모드 (완료된 티켓 등)
+  isReadOnly?: boolean; // 읽기 전용 모드 (완료된 이슈 등)
 }
 
 const IssueComments: React.FC<IssueCommentsProps> = ({ issue, user, initialComments = [], isReadOnly = false }) => {
@@ -84,7 +84,7 @@ const IssueComments: React.FC<IssueCommentsProps> = ({ issue, user, initialComme
       return;
     }
 
-    // 알림 전송: 티켓 참조자들에게 댓글 추가 알림
+    // 알림 전송: 이슈 참조자들에게 댓글 추가 알림
     const notifyUsers = [
       issue.reporterId,
       ...(issue.cc || []).map(cc => cc.id)
@@ -93,7 +93,7 @@ const IssueComments: React.FC<IssueCommentsProps> = ({ issue, user, initialComme
       addNotification({
         type: 'OPINION_ADDED',
         title: '새로운 댓글이 추가되었습니다',
-        message: `${user.name}님이 "${issue.title}" 티켓에 댓글을 남겼습니다.`,
+        message: `${user.name}님이 "${issue.title}" 이슈에 댓글을 남겼습니다.`,
         issueId: issue.id,
         issueTitle: issue.title,
         userId

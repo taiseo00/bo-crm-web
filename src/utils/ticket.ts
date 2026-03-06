@@ -9,15 +9,15 @@ export function isCompleted(status: TicketStatusType): boolean {
   return status === 'COMPLETED' || status === 'RESOLVED'
 }
 
-// 티켓 생성 후 경과 일수 계산
+// 이슈 생성 후 경과 일수 계산
 export function getDaysSinceCreation(createdAt: Date): number {
   return Math.floor((new Date().getTime() - createdAt.getTime()) / (1000 * 60 * 60 * 24))
 }
 
-// 주기적으로 티켓 상태를 확인하고 자동 전환하는 함수
+// 주기적으로 이슈 상태를 확인하고 자동 전환하는 함수
 export function checkAndAutoTransitionTickets(tickets: any[], updateStatus: (id: string, status: any) => void) {
   tickets.forEach(ticket => {
-    // PROCESSING 상태이고 14일이 경과한 티켓을 회의 예정(SCHEDULED)으로 전환
+    // PROCESSING 상태이고 14일이 경과한 이슈를 회의 예정(SCHEDULED)으로 전환
     if ((ticket.status === 'PROCESSING' || ticket.status === 'IN_PROGRESS') && isOverdue(new Date(ticket.createdAt))) {
       console.log(`Auto-transitioning ticket ${ticket.id} to SCHEDULED`)
       updateStatus(ticket.id, 'SCHEDULED')

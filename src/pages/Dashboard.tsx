@@ -85,7 +85,7 @@ const Dashboard: React.FC = () => {
   const [selectedIssueId, setSelectedIssueId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  // 권한 기준 필터링 함수 (총괄 관리자는 모든 티켓 확인 가능, 그 외는 생성자/참조자만)
+  // 권한 기준 필터링 함수 (총괄 관리자는 모든 이슈 확인 가능, 그 외는 생성자/참조자만)
   const canViewIssue = (issue: typeof issues[0]) => {
     if (user?.role === 'super_admin') return true;
     if (!user) return false;
@@ -96,7 +96,7 @@ const Dashboard: React.FC = () => {
     );
   };
 
-  // 권한 체크 후 이슈 필터링 (회의 안건 상태 및 완료된 티켓 제외)
+  // 권한 체크 후 이슈 필터링 (회의 안건 상태 및 완료된 이슈 제외)
   const visibleIssues = issues.filter(issue => 
     canViewIssue(issue) && 
     issue.status !== IssueStatus.MEETING && 

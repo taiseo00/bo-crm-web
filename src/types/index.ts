@@ -169,7 +169,7 @@ export interface Issue {
   meetingDate?: Date;      // 주간 회의 예정일
   resolvedDate?: Date;     // 완료일
   internalizedDate?: Date; // 내재화 완료일
-  reopened?: boolean;      // 재오픈 여부 (재오픈된 티켓은 true)
+  reopened?: boolean;      // 재오픈 여부 (재오픈된 이슈는 true)
   category: string;
   relatedIssues?: string[]; // 연관된 이슈 ID 목록
   attachments?: Array<{ // 첨부 파일
@@ -203,7 +203,7 @@ export interface Internalization {
   reason?: string;
 }
 
-// 완료된 티켓 보관 타입 (종료된 이슈 및 회의 안건의 이력 관리)
+// 완료된 이슈 보관 타입 (종료된 이슈 및 회의 안건의 이력 관리)
 export interface ClosedTicket {
   id: string;
   issueId: string;
@@ -263,8 +263,8 @@ export interface Opinion {
 // 알림 타입
 export type NotificationType = 
   | 'OPINION_ADDED'      // 의견이 추가됨
-  | 'STATUS_CHANGED'     // 티켓 상태가 변경됨
-  | 'TICKET_CREATED';    // 티켓이 생성됨
+  | 'STATUS_CHANGED'     // 이슈 상태가 변경됨
+  | 'TICKET_CREATED';    // 이슈가 생성됨
 
 // 알림 인터페이스
 export interface Notification {

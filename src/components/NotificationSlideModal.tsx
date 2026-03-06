@@ -148,7 +148,7 @@ const NotificationSlideModal: React.FC<NotificationSlideModalProps> = ({
                               </p>
                               {notification.issueTitle && (
                                 <p className="text-xs text-water-blue-600 mt-1 truncate">
-                                  티켓: {notification.issueTitle}
+                                  이슈: {notification.issueTitle}
                                 </p>
                               )}
                               <p className="text-xs text-gray-400 mt-2">
