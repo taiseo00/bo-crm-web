@@ -229,7 +229,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
     try {
       await issuesApi.delete(issue.id);
       deleteIssue(issue.id);
-      invalidateOnStatusChange(queryClient);
+      invalidateOnStatusChange(queryClient, issue.id);
       setDeleteConfirmStep(1);
       setShowDeleteModal(false);
       onClose();
@@ -257,10 +257,8 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
       // statusCode 10 = PROCESSING (처리중)
       await issuesApi.transition(issue.id, 10);
       setShowStartProcessingModal(false);
-      // 상세 데이터 갱신
-      await queryClient.invalidateQueries({ queryKey: ['issue', 'detail', currentIssueId] });
       updateIssueStatus(issue.id, IssueStatus.IN_PROGRESS);
-      invalidateOnStatusChange(queryClient);
+      invalidateOnStatusChange(queryClient, issue.id);
     } catch (err: unknown) {
       const axiosErr = err as { response?: { status?: number; data?: unknown } };
       console.error('처리 시작 실패:', err);
@@ -286,8 +284,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
     try {
       await issuesApi.rollback(issue.id);
       updateIssueStatus(issue.id, IssueStatus.PENDING);
-      invalidateOnStatusChange(queryClient);
-      await queryClient.invalidateQueries({ queryKey: ['issue', 'detail', currentIssueId] });
+      invalidateOnStatusChange(queryClient, issue.id);
       setShowRevertToPendingModal(false);
     } catch (err: unknown) {
       const axiosErr = err as { response?: { status?: number; data?: unknown } };
@@ -331,7 +328,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
     try {
       await issuesApi.complete(issue.id, { reason: completionReason.trim() });
       updateIssueStatus(issue.id, IssueStatus.RESOLVED, completionReason);
-      invalidateOnStatusChange(queryClient);
+      invalidateOnStatusChange(queryClient, issue.id);
     } catch (err: unknown) {
       const axiosErr = err as { response?: { status?: number; data?: unknown } };
       console.error('완료 처리 실패:', err);
@@ -393,7 +390,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
         notes: meetingNote.trim() || undefined
       });
       updateIssueStatus(issue.id, IssueStatus.MEETING);
-      invalidateOnStatusChange(queryClient);
+      invalidateOnStatusChange(queryClient, issue.id);
       setShowMeetingModal(false);
       setMeetingNote('');
       onClose();
@@ -406,7 +403,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
         notes: meetingNote.trim() || undefined
       });
       updateIssueStatus(issue.id, IssueStatus.MEETING);
-      invalidateOnStatusChange(queryClient);
+      invalidateOnStatusChange(queryClient, issue.id);
       setShowMeetingModal(false);
       setMeetingNote('');
       onClose();
@@ -433,8 +430,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
         updateIssue(issue.id, { reopened: true, createdAt: new Date() });
         updateIssueStatus(issue.id, IssueStatus.PENDING);
       }
-      invalidateOnStatusChange(queryClient);
-      await queryClient.invalidateQueries({ queryKey: ['issue', 'detail', currentIssueId] });
+      invalidateOnStatusChange(queryClient, issue.id);
     } catch (err: unknown) {
       const axiosErr = err as { response?: { status?: number; data?: unknown } };
       console.error('재오픈 실패:', err);

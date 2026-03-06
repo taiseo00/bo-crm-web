@@ -380,12 +380,12 @@ const MeetingAgendas: React.FC = () => {
       await meetingsApi.complete(ticketId);
       setRemovedTicketIds(prev => new Set(prev).add(ticketId));
       if (selectedId === ticketId) setSelectedId(null);
-      invalidateOnStatusChange(queryClient);
+      invalidateOnStatusChange(queryClient, ticketId);
     } catch {
       updateIssueStatus(ticketId, IssueStatus.RESOLVED, '');
       setRemovedTicketIds(prev => new Set(prev).add(ticketId));
       if (selectedId === ticketId) setSelectedId(null);
-      invalidateOnStatusChange(queryClient);
+      invalidateOnStatusChange(queryClient, ticketId);
     }
   };
 

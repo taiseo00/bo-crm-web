@@ -6,8 +6,11 @@
 import type { QueryClient } from '@tanstack/react-query';
 
 /** 상태 변경 시 대시보드 및 관련 데이터 모두 즉시 갱신 */
-export function invalidateOnStatusChange(queryClient: QueryClient) {
+export function invalidateOnStatusChange(queryClient: QueryClient, issueId?: string) {
   const keys = [['dashboard'], ['meetings', 'list'], ['issues', 'list'], ['complete', 'list']] as const;
   keys.forEach((key) => queryClient.invalidateQueries({ queryKey: key }));
+  if (issueId) {
+    queryClient.invalidateQueries({ queryKey: ['issue', 'detail', issueId] });
+  }
   return Promise.all(keys.map((key) => queryClient.refetchQueries({ queryKey: key })));
 }
