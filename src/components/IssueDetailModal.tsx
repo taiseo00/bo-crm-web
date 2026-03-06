@@ -164,8 +164,10 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
   const [showEditModal, setShowEditModal] = useState(false);
   const [relatedIssuesSlideIndex, setRelatedIssuesSlideIndex] = useState(0);
   const [showCompletionAnimation, setShowCompletionAnimation] = useState(false);
+  const [showDeleteSuccessAnimation, setShowDeleteSuccessAnimation] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const [isMessageClosing, setIsMessageClosing] = useState(false);
+  const [isDeleteMessageClosing, setIsDeleteMessageClosing] = useState(false);
   const [previousStatus, setPreviousStatus] = useState<IssueStatus | null>(null);
   
   // 상태 변경 추적 - 이전 상태를 저장하여 애니메이션 방향 결정
@@ -198,8 +200,10 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
       setShowCompleteConfirmModal(false);
       setShowEditModal(false);
       setShowCompletionAnimation(false);
+      setShowDeleteSuccessAnimation(false);
       setIsClosing(false);
       setIsMessageClosing(false);
+      setIsDeleteMessageClosing(false);
       setModalStack([]);
       setCurrentIssueId(null);
       setPreviousStatus(null);
@@ -227,7 +231,22 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
       invalidateOnStatusChange(queryClient, issue.id);
       setDeleteConfirmStep(1);
       setShowDeleteModal(false);
-      onClose();
+      setShowDeleteSuccessAnimation(true);
+      // "삭제되었습니다!" 메시지 표시 후 모달 닫힘 애니메이션 (완료와 동일한 타이밍)
+      setTimeout(() => {
+        setIsClosing(true);
+        setTimeout(() => {
+          onClose();
+          setIsClosing(false);
+          setTimeout(() => {
+            setIsDeleteMessageClosing(true);
+            setTimeout(() => {
+              setShowDeleteSuccessAnimation(false);
+              setIsDeleteMessageClosing(false);
+            }, 300);
+          }, 50);
+        }, 300);
+      }, 1500);
     } catch (err: unknown) {
       const axiosErr = err as { response?: { status?: number; data?: unknown } };
       console.error('삭제 실패:', err);
@@ -577,6 +596,96 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                   className="text-white text-2xl font-bold"
                 >
                   완료되었습니다!
+                </motion.div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
+
+      {/* 삭제 완료 애니메이션 오버레이 (Portal로 렌더링) */}
+      {typeof document !== 'undefined' && createPortal(
+        <AnimatePresence>
+          {showDeleteSuccessAnimation && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: isClosing || isDeleteMessageClosing ? 0 : 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.3, ease: "easeInOut" }}
+              className="fixed inset-0 bg-black/50 z-[10001] flex items-center justify-center"
+              style={{ 
+                position: 'fixed',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                margin: 0,
+                pointerEvents: isClosing || isDeleteMessageClosing ? 'none' : 'auto'
+              }}
+            >
+              <motion.div 
+                className="flex flex-col items-center justify-center space-y-6"
+                animate={{ 
+                  opacity: isDeleteMessageClosing ? 0 : 1
+                }}
+                transition={{ 
+                  duration: 0.5
+                }}
+              >
+                {/* 휴지통 아이콘 애니메이션 */}
+                <motion.div
+                  initial={{ scale: 0, opacity: 0 }}
+                  animate={{ 
+                    scale: 1, 
+                    opacity: 1 
+                  }}
+                  transition={{ 
+                    duration: 0.3,
+                    ease: [0.34, 1.56, 0.64, 1] // 탄성 효과
+                  }}
+                  className="relative"
+                >
+                  <motion.div
+                    initial={{ scale: 0 }}
+                    animate={{ scale: 1 }}
+                    transition={{ 
+                      duration: 0.3,
+                      delay: 0.2
+                    }}
+                    className="w-24 h-24 bg-red-500 rounded-full flex items-center justify-center shadow-2xl"
+                  >
+                    <Trash2 className="w-16 h-16 text-white" />
+                  </motion.div>
+                  {/* 펄스 효과 */}
+                  {!isDeleteMessageClosing && (
+                    <motion.div
+                      initial={{ scale: 0.8, opacity: 0.8 }}
+                      animate={{ scale: 1.3, opacity: 0 }}
+                      transition={{ 
+                        duration: 0.8,
+                        repeat: Infinity,
+                        repeatDelay: 0.5
+                      }}
+                      className="absolute inset-0 bg-red-500 rounded-full"
+                    />
+                  )}
+                </motion.div>
+                
+                {/* 삭제 메시지 */}
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ 
+                    opacity: 1, 
+                    y: 0 
+                  }}
+                  transition={{ 
+                    duration: 0.3,
+                    delay: 0.2
+                  }}
+                  className="text-white text-2xl font-bold"
+                >
+                  삭제되었습니다!
                 </motion.div>
               </motion.div>
             </motion.div>
@@ -1368,29 +1477,45 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
 
       {/* 삭제 확인 모달 (2단계 경고) */}
       <Dialog open={showDeleteModal} onOpenChange={(open) => { setShowDeleteModal(open); if (!open) setDeleteConfirmStep(1); }}>
-        <DialogContent className="sm:max-w-[520px] z-[10004]">
+        <DialogContent className="sm:max-w-[520px] z-[10004] overflow-hidden">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-red-600">
               <Trash2 className="w-5 h-5" />
               {deleteConfirmStep === 1 ? '이슈 삭제 확인' : '최종 삭제 확인'}
             </DialogTitle>
-            <DialogDescription className="pt-2 space-y-2">
-              {deleteConfirmStep === 1 ? (
-                <>
-                  <p>정말로 이슈를 삭제하시겠습니까?</p>
-                  <p className="text-sm text-red-500 font-medium">
-                    이슈를 삭제하면 되돌릴 수 없으며, 관련 댓글과 첨부파일도 함께 삭제됩니다.
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p className="font-semibold text-gray-800">다시 한 번 확인해주세요.</p>
-                  <p>이슈를 삭제하면 되돌릴 수 없습니다.</p>
-                  <p className="text-sm text-red-600 font-medium">
-                    정말로 삭제하시려면 아래 버튼을 눌러주세요.
-                  </p>
-                </>
-              )}
+            <DialogDescription className="pt-2 space-y-2 min-h-[100px]">
+              <AnimatePresence mode="wait">
+                {deleteConfirmStep === 1 ? (
+                  <motion.div
+                    key="step1"
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.2 }}
+                    className="space-y-2"
+                  >
+                    <p>정말로 이슈를 삭제하시겠습니까?</p>
+                    <p className="text-sm text-red-500 font-medium">
+                      이슈를 삭제하면 되돌릴 수 없으며, 관련 댓글과 첨부파일도 함께 삭제됩니다.
+                    </p>
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key="step2"
+                    initial={{ opacity: 0, scale: 0.96, y: 12 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.98 }}
+                    transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
+                    className="space-y-2"
+                  >
+                    <p className="font-semibold text-gray-800">다시 한 번 확인해주세요.</p>
+                    <p>이슈를 삭제하면 되돌릴 수 없습니다.</p>
+                    <p className="text-sm text-red-600 font-medium">
+                      정말로 삭제하시려면 아래 버튼을 눌러주세요.
+                    </p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
