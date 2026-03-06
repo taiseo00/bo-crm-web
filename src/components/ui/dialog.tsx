@@ -5,20 +5,6 @@ import { motion } from "framer-motion"
 
 import { cn } from "../../lib/utils"
 
-// 좁은 화면(사이드바 숨김, md 미만) 여부 — 모달을 뷰포트 중앙에 배치하기 위함
-function useIsNarrowViewport() {
-  const [isNarrow, setIsNarrow] = React.useState(
-    typeof window !== "undefined" ? !window.matchMedia("(min-width: 768px)").matches : false
-  )
-  React.useEffect(() => {
-    const mql = window.matchMedia("(min-width: 768px)")
-    const handler = () => setIsNarrow(!mql.matches)
-    mql.addEventListener("change", handler)
-    return () => mql.removeEventListener("change", handler)
-  }, [])
-  return isNarrow
-}
-
 const Dialog = DialogPrimitive.Root
 
 const DialogTrigger = DialogPrimitive.Trigger
@@ -60,7 +46,6 @@ const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   DialogContentProps
 >(({ className, children, hideClose = false, overlayOpacity, isClosing = false, ...props }, ref) => {
-  const isNarrow = useIsNarrowViewport()
   // z-index가 높게 설정된 경우 overlay도 함께 높임
   const hasHighZIndex = className?.includes('z-[');
   // z-index 값을 추출하여 overlay는 content보다 1 낮게 설정
@@ -69,19 +54,12 @@ const DialogContent = React.forwardRef<
   const overlayZIndex = contentZIndex ? `z-[${contentZIndex - 1}]` : (hasHighZIndex ? 'z-[9999]' : undefined);
   const finalOverlayOpacity = overlayOpacity !== undefined ? overlayOpacity : 1;
 
-  // 좁은 화면: 항상 뷰포트 중앙 (translate로 정확히 중앙 정렬)
-  // 이슈 상세 모달: 좌측 사이드바(16rem) 제외 영역 기준 중앙 = 50vw (content 영역 중심과 동일)
-  const positionStyle = isNarrow
-    ? { left: '50%' as const, top: '50%' as const, transform: 'translate(-50%, -50%)' as const }
-      : (className?.includes('issue-detail-modal')
-      ? { left: '50%' as const, top: '50%' as const, transform: 'translate(-50%, -50%)' as const }
-      : className?.includes('max-w-4xl') || className?.includes('max-w-[1344px]')
-        ? { left: 'calc(50% - 34rem)' as const, top: '5%' as const, transform: 'translateY(-50%)' as const }
-        : className?.includes('max-w-[1050px]')
-          ? { left: 'calc(50% - 32.8125rem)' as const, top: '50%' as const, transform: 'translateY(-50%)' as const }
-          : className?.includes('max-w-[900px]')
-            ? { left: 'calc(50% - 28.125rem)' as const, top: '50%' as const, transform: 'translateY(-50%)' as const }
-            : { left: 'calc(50% + 8rem)' as const, top: '50%' as const })
+  // 모든 팝업: 뷰포트 중앙 기준 통일 (좌측 사이드바 제외 영역 중심 = 50vw)
+  const positionStyle: React.CSSProperties = {
+    left: '50%',
+    top: '50%',
+    transform: 'translate(-50%, -50%)',
+  }
 
   return (
   <DialogPortal>
