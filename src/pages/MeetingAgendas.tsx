@@ -8,6 +8,7 @@ import { Priority, IssueStatus, RankLevel, StatusCode } from '../types';
 import { Calendar as CalendarIcon, CheckCircle2, FileText, Clock, Search, Filter, ArrowUpDown, X, User, Paperclip, Link as LinkIcon, ExternalLink, ArrowLeft } from 'lucide-react';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
+import { motion } from 'framer-motion';
 import { getDaysSinceCreation } from '../utils/ticket';
 import {
   Dialog,
@@ -27,15 +28,18 @@ const AgendaListItem: React.FC<{
   getPriorityColor: (priority: Priority) => string;
   getPriorityText: (priority: Priority) => string;
   index: number;
-}> = ({ ticket, isSelected, onClick, getPriorityColor, getPriorityText }) => {
+}> = ({ ticket, isSelected, onClick, getPriorityColor, getPriorityText, index }) => {
       return (
-    <div
+    <motion.div
       onClick={onClick}
       className={`p-3 md:p-4 border-b border-gray-200 cursor-pointer transition-colors ${
         isSelected
           ? 'bg-blue-50 border-l-4 border-l-blue-600'
           : 'bg-white hover:bg-gray-50'
       }`}
+      initial={{ opacity: 0, x: -12 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ duration: 0.25, delay: index * 0.03 }}
     >
       <div className="flex items-center gap-2 md:gap-3 mb-1.5 md:mb-2">
         <div className={`w-2.5 h-2.5 md:w-3 md:h-3 rounded-full flex-shrink-0 ${getPriorityColor(ticket.priority)}`} />
@@ -44,7 +48,7 @@ const AgendaListItem: React.FC<{
         </span>
       </div>
       <h3 className="text-xs md:text-sm font-semibold text-gray-800 line-clamp-2">{ticket.title}</h3>
-    </div>
+    </motion.div>
   );
 };
 
@@ -477,13 +481,21 @@ const MeetingAgendas: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col bg-gray-50 h-screen max-h-[90vh] my-2 md:my-4 mx-2 md:mx-4 rounded-lg shadow-sm overflow-hidden">
-      {/* 헤더 */}
-
+    <motion.div
+      className="flex flex-col bg-gray-50 h-screen max-h-[90vh] my-2 md:my-4 mx-2 md:mx-4 rounded-lg shadow-sm overflow-hidden"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.4 }}
+    >
       {/* 메인 컨텐츠 영역 - 듀얼 패널 (좁은 화면에서도 좌측 목록 유지) */}
       <div className="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0 min-w-0">
         {/* 왼쪽 패널 - 리스트 뷰: 최소 너비 보장으로 md 구간에서 사라지지 않음 */}
-        <div className="w-full min-w-0 flex-1 flex flex-col min-h-0 md:min-h-0 md:flex-shrink-0 md:min-w-[260px] md:w-1/2 lg:w-2/5 xl:w-1/3 md:border-r border-b md:border-b-0 border-gray-200 bg-white">
+        <motion.div
+          className="w-full min-w-0 flex-1 flex flex-col min-h-0 md:min-h-0 md:flex-shrink-0 md:min-w-[260px] md:w-1/2 lg:w-2/5 xl:w-1/3 md:border-r border-b md:border-b-0 border-gray-200 bg-white"
+          initial={{ opacity: 0, x: -20 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ delay: 0.1, duration: 0.4 }}
+        >
           {/* 검색 및 필터 영역 */}
           <div className="p-3 md:p-4 border-b border-gray-200 bg-gray-50 flex-shrink-0">
             {/* 검색창 */}
@@ -545,20 +557,36 @@ const MeetingAgendas: React.FC = () => {
                 );
               })
             ) : (
-              <div className="p-8 text-center text-gray-500">
+              <motion.div
+                className="p-8 text-center text-gray-500"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.3 }}
+              >
                 <CalendarIcon className="w-12 h-12 text-gray-300 mx-auto mb-3" />
                 <p className="text-sm">
                   {searchTerm ? '검색 결과가 없습니다.' : '회의 안건이 없습니다.'}
                 </p>
-              </div>
+              </motion.div>
             )}
           </div>
-        </div>
+        </motion.div>
 
         {/* 오른쪽 패널 - 상세 뷰 (md 이상에서만 나란히 표시) */}
-        <div className="flex-1 min-w-0 bg-gray-50 hidden md:flex overflow-hidden min-h-0">
+        <motion.div
+          className="flex-1 min-w-0 bg-gray-50 hidden md:flex overflow-hidden min-h-0"
+          initial={{ opacity: 0, x: 20 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ delay: 0.2, duration: 0.4 }}
+        >
           {selectedTicket ? (
-            <div className="w-full p-4 md:p-6 flex flex-col min-h-0">
+            <motion.div
+              className="w-full p-4 md:p-6 flex flex-col min-h-0"
+              key={selectedTicket.id}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.25 }}
+            >
               <DetailView
                 ticket={selectedTicket}
                 agenda={selectedAgenda}
@@ -571,21 +599,31 @@ const MeetingAgendas: React.FC = () => {
                 getPriorityText={getPriorityText}
                 index={selectedIndex}
               />
-            </div>
+            </motion.div>
           ) : (
-            <div className="w-full flex items-center justify-center p-6">
+            <motion.div
+              className="w-full flex items-center justify-center p-6"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.3 }}
+            >
               <div className="text-center text-gray-400">
                 <FileText className="w-16 h-16 mx-auto mb-4 text-gray-300" />
                 <p className="text-lg font-medium text-gray-500">항목을 선택해 주세요</p>
                 <p className="text-sm text-gray-400 mt-2">왼쪽 목록에서 안건을 선택하면 상세 정보를 확인할 수 있습니다.</p>
               </div>
-            </div>
+            </motion.div>
           )}
-        </div>
+        </motion.div>
 
         {/* 모바일 상세 뷰 (전체 화면 오버레이, 사이드바/헤더 위에 표시해 버튼 클릭 가능) */}
         {selectedTicket && (
-          <div className="md:hidden fixed inset-0 bg-white z-[80] flex flex-col overflow-hidden">
+          <motion.div
+            className="md:hidden fixed inset-0 bg-white z-[80] flex flex-col overflow-hidden"
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            transition={{ type: 'tween', duration: 0.3 }}
+          >
             <div className="flex-shrink-0 bg-white border-b border-gray-200 px-3 py-3 flex items-center gap-2">
               <button
                 onClick={() => setSelectedId(null)}
@@ -618,7 +656,7 @@ const MeetingAgendas: React.FC = () => {
                 index={selectedIndex}
               />
             </div>
-          </div>
+          </motion.div>
         )}
       </div>
 
@@ -664,7 +702,7 @@ const MeetingAgendas: React.FC = () => {
           setSelectedIssueId(null);
         }}
       />
-    </div>
+    </motion.div>
   );
 };
 
