@@ -140,7 +140,7 @@ const Dashboard: React.FC = () => {
     meetingCount: 0,
   };
   const stats = {
-    total: apiCounts.totalCount,
+    total: (apiCounts.myCount ?? 0) + apiCounts.inProgressCount + apiCounts.meetingCount,
     pending: apiCounts.myCount ?? 0,
     inProgress: apiCounts.inProgressCount,
     meeting: apiCounts.meetingCount,
