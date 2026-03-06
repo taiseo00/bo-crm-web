@@ -155,6 +155,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
   const meetingAgenda = issue ? meetingAgendas.find(a => a.issueId === issue.id) : null;
   const agendaNote = meetingAgenda?.notes;
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteConfirmStep, setDeleteConfirmStep] = useState<1 | 2>(1);
   const [showCompletionModal, setShowCompletionModal] = useState(false);
   const [completionReason, setCompletionReason] = useState('');
   const [showMeetingModal, setShowMeetingModal] = useState(false);
@@ -229,6 +230,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
       await issuesApi.delete(issue.id);
       deleteIssue(issue.id);
       invalidateOnStatusChange(queryClient);
+      setDeleteConfirmStep(1);
       setShowDeleteModal(false);
       onClose();
     } catch (err: unknown) {
@@ -674,7 +676,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                 {/* 삭제 버튼 (완료된 이슈에서는 숨김, super_admin 또는 참조자 또는 생성자만 가능) */}
                 {issue.status !== IssueStatus.RESOLVED && user && (user.role === 'super_admin' || isReporter() || isUserInCC()) && (
                   <button
-                    onClick={() => setShowDeleteModal(true)}
+                    onClick={() => { setDeleteConfirmStep(1); setShowDeleteModal(true); }}
                     className="flex items-center space-x-1 md:space-x-2 px-2 md:px-4 py-1.5 md:py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-semibold shadow-sm text-xs md:text-sm"
                   >
                     <Trash2 className="w-3.5 h-3.5 md:w-4 md:h-4" />
@@ -1394,33 +1396,46 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
         </DialogContent>
       </Dialog>
 
-      {/* 삭제 확인 모달 */}
-      <Dialog open={showDeleteModal} onOpenChange={setShowDeleteModal}>
-        <DialogContent className="sm:max-w-[450px] z-[10004]">
+      {/* 삭제 확인 모달 (2단계 경고) */}
+      <Dialog open={showDeleteModal} onOpenChange={(open) => { setShowDeleteModal(open); if (!open) setDeleteConfirmStep(1); }}>
+        <DialogContent className="sm:max-w-[520px] z-[10004]">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-red-600">
               <Trash2 className="w-5 h-5" />
-              이슈 삭제 확인
+              {deleteConfirmStep === 1 ? '이슈 삭제 확인' : '최종 삭제 확인'}
             </DialogTitle>
-            <DialogDescription className="pt-2">
-              정말로 이 이슈를 삭제하시겠습니까?
-              <br />
-              <span className="text-sm text-red-500 font-medium">이 작업은 되돌릴 수 없습니다.</span>
+            <DialogDescription className="pt-2 space-y-2">
+              {deleteConfirmStep === 1 ? (
+                <>
+                  <p>정말로 이슈를 삭제하시겠습니까?</p>
+                  <p className="text-sm text-red-500 font-medium">
+                    이슈를 삭제하면 되돌릴 수 없으며, 관련 댓글과 첨부파일도 함께 삭제됩니다.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="font-semibold text-gray-800">다시 한 번 확인해주세요.</p>
+                  <p>이슈를 삭제하면 되돌릴 수 없습니다.</p>
+                  <p className="text-sm text-red-600 font-medium">
+                    정말로 삭제하시려면 아래 버튼을 눌러주세요.
+                  </p>
+                </>
+              )}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <button
-              onClick={() => setShowDeleteModal(false)}
+              onClick={() => deleteConfirmStep === 1 ? setShowDeleteModal(false) : setDeleteConfirmStep(1)}
               className="px-4 py-2 text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors font-medium"
             >
-              취소
+              {deleteConfirmStep === 1 ? '취소' : '돌아가기'}
             </button>
             <button
-              onClick={handleDelete}
+              onClick={() => deleteConfirmStep === 1 ? setDeleteConfirmStep(2) : handleDelete()}
               className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium flex items-center gap-2"
             >
               <Trash2 className="w-4 h-4" />
-              삭제하기
+              {deleteConfirmStep === 1 ? '삭제하기' : '영구 삭제'}
             </button>
           </DialogFooter>
         </DialogContent>
