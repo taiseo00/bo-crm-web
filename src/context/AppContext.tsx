@@ -42,7 +42,6 @@ interface AppContextType {
   markAllNotificationsAsRead: () => void;
   updateUserLinkedEmail: (userId: string, email: string) => Promise<void>;
   updatePassword: (userId: string, currentPassword: string, newPassword: string) => Promise<{ success: boolean; message?: string }>;
-  sendEmailNotification: (to: string, subject: string, body: string) => Promise<void>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -499,18 +498,6 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
       localStorage.setItem('notifications', JSON.stringify(updated));
       return updated;
     });
-
-    // 이메일 알림 전송 (연동된 이메일이 있는 경우)
-    const targetUser = EMPTY_USERS.find(u => u.id === notificationData.userId);
-    if (targetUser?.linkedEmail) {
-      sendEmailNotification(
-        targetUser.linkedEmail,
-        newNotification.title,
-        newNotification.message
-      ).catch(err => {
-        console.error('Failed to send email notification:', err);
-      });
-    }
   };
 
   const createSseCallback = (currentUser: User) => (data: unknown) => {
@@ -650,8 +637,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
         markNotificationAsRead,
         markAllNotificationsAsRead,
         updateUserLinkedEmail,
-        updatePassword,
-        sendEmailNotification
+        updatePassword
       }}
     >
       {children}
