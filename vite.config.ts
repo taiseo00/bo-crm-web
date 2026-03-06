@@ -5,6 +5,15 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   base: '/cms/',
+  build: {
+    minify: 'terser',
+    terserOptions: {
+      compress: {
+        drop_console: true,  //배포시 console.log 제거
+        drop_debugger: true,
+      },
+    },
+  },
   server: {
     proxy: {
       '/api': {
