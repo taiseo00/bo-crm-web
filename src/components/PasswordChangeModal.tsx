@@ -30,8 +30,8 @@ const PasswordChangeModal: React.FC<PasswordChangeModalProps> = ({
       setError('현재 비밀번호를 입력하세요.');
       return;
     }
-    if (newPassword.length < 6) {
-      setError('새 비밀번호는 6자 이상이어야 합니다.');
+    if (newPassword.length < 4) {
+      setError('새 비밀번호는 4자 이상이어야 합니다.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -125,7 +125,7 @@ const PasswordChangeModal: React.FC<PasswordChangeModalProps> = ({
                   setNewPassword(e.target.value);
                   setError(null);
                 }}
-                placeholder="6자 이상 입력"
+                placeholder="4자 이상 입력"
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-water-blue-500 focus:border-transparent outline-none"
                 autoComplete="new-password"
                 disabled={isLoading}

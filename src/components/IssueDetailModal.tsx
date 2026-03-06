@@ -104,8 +104,8 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
     if (!apiDetailRaw) return [];
     const ids = new Set<string>();
     apiDetailRaw.userId && ids.add(apiDetailRaw.userId);
-    apiDetailRaw.referenceIds?.forEach((id) => id && ids.add(id));
-    (apiDetailRaw.comments ?? []).forEach((c) => c.userId && ids.add(c.userId));
+    apiDetailRaw.referenceIds?.forEach((id: string) => id && ids.add(id));
+    (apiDetailRaw.comments ?? []).forEach((c: { userId?: string }) => c.userId && ids.add(c.userId));
     return Array.from(ids);
   }, [apiDetailRaw]);
 
@@ -114,13 +114,13 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
   // API 댓글 형식: { commnetSid, content, userId, commentDate } → Opinion (commnetSid 오타 대응)
   const apiComments = useMemo(() => {
     const arr = apiDetailRaw?.comments ?? [];
-    return arr.map((c, i) => {
+    return arr.map((c: { commnetSid?: number; commentSid?: number; content?: string; userId?: string; commentDate?: string }, i: number) => {
       const sid = (c as { commnetSid?: number }).commnetSid ?? (c as { commentSid?: number }).commentSid;
       return {
         id: sid != null ? String(sid) : `comment-${i}`,
         text: c.content ?? '',
         authorId: c.userId ?? '',
-        authorName: (getUserName(c.userId) || c.userId) ?? '-',
+        authorName: (getUserName(c.userId ?? '') || c.userId) ?? '-',
         createdAt: c.commentDate ? new Date(c.commentDate) : new Date(),
       };
     });
@@ -128,6 +128,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
 
   const apiDetail = useMemo(() => {
     if (!apiDetailRaw) return null;
+    const raw = apiDetailRaw as Record<string, unknown>;
     return {
       id: String(apiDetailRaw.issueSid),
       title: apiDetailRaw.title,
@@ -136,16 +137,21 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
       priority: (apiDetailRaw.priority === 3 ? 'URGENT' : apiDetailRaw.priority === 2 ? 'HIGH' : apiDetailRaw.priority === 1 ? 'MEDIUM' : 'LOW') as Priority,
       reporterId: apiDetailRaw.userId,
       reporterName: getUserName(apiDetailRaw.userId) || apiDetailRaw.userId,
-      cc: (apiDetailRaw.referenceIds ?? []).map((id) => ({ id, name: getUserName(id) || id })),
+      assigneeId: raw.assigneeId as string | undefined,
+      assigneeName: raw.assigneeName as string | undefined,
+      cc: (apiDetailRaw.referenceIds ?? []).map((id: string) => ({ id, name: getUserName(id) || id })),
       readLevel: 'SAWON' as Rank,
       createdAt: new Date(apiDetailRaw.createdAt),
       updatedAt: new Date(apiDetailRaw.updatedAt ?? apiDetailRaw.createdAt),
       category: String(apiDetailRaw.category ?? ''),
-      relatedIssues: [] as string[],
+      relatedIssues: (raw.relatedIssues as string[] | undefined) ?? [],
+      attachments: (raw.attachments as Array<{ id: string; name: string; size: number; type: string; url?: string }> | undefined) ?? [],
+      reopened: (raw.reopened as boolean | undefined) ?? false,
+      resolvedDate: raw.resolvedDate ? new Date(raw.resolvedDate as string) : undefined,
     };
   }, [apiDetailRaw, getUserName]);
 
-  const contextIssue = currentIssueId ? issues.find(i => i.id === currentIssueId) : null;
+  const contextIssue = currentIssueId ? issues.find((i: { id: string }) => i.id === currentIssueId) : null;
   const issue = apiDetail ?? contextIssue ?? null;
   
   // 회의 안건 첨언 찾기
@@ -315,7 +321,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
   const isUserInCC = (): boolean => {
     if (!issue || !user) return false;
     if (user.role === 'super_admin') return true;
-    return issue.cc?.some(cc => cc.id === user.id || cc.id === user.username) || false;
+    return issue.cc?.some((cc: { id: string }) => cc.id === user.id || cc.id === user.username) || false;
   };
 
   // 생성자 여부 (API는 userId, 로그인 user.id는 userSid일 수 있음)
@@ -809,7 +815,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                     {issue.cc && issue.cc.length > 0 && (
                       <div className="flex items-center space-x-2">
                         <User className="w-4 h-4" />
-                        <span>참조: {issue.cc.map(cc => cc.name).join(', ')}</span>
+                        <span>참조: {issue.cc.map((cc: { id: string; name: string }) => cc.name).join(', ')}</span>
                       </div>
                     )}
                   </div>
@@ -832,7 +838,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                       <span className="text-sm text-gray-500">({issue.attachments.length}개)</span>
                     </div>
                     <div className="space-y-2">
-                      {issue.attachments.map(attachment => {
+                      {issue.attachments.map((attachment: { id: string; name: string; size: number; type: string; url?: string }) => {
                         const formatFileSize = (bytes: number) => {
                           if (bytes < 1024) return bytes + ' B';
                           if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB';
