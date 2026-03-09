@@ -175,9 +175,9 @@ export interface Issue {
   attachments?: Array<{ // 첨부 파일
     id: string;
     name: string;
-    size: number; // 바이트 단위
-    type: string; // MIME 타입
-    url?: string; // 파일 다운로드 URL (선택)
+    size?: number; // 바이트 단위 (선택)
+    type?: string; // MIME 타입 (선택)
+    url?: string; // 파일 다운로드 URL
   }>;
 }
 
