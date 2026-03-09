@@ -40,12 +40,14 @@ interface DialogContentProps extends React.ComponentPropsWithoutRef<typeof Dialo
   hideClose?: boolean;
   overlayOpacity?: number;
   isClosing?: boolean;
+  /** 파일 선택 중 모달 닫힘 방지 - 이 ref가 true일 때 onInteractOutside 무시 */
+  preventCloseRef?: React.MutableRefObject<boolean>;
 }
 
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   DialogContentProps
->(({ className, children, hideClose = false, overlayOpacity, isClosing = false, ...props }, ref) => {
+>(({ className, children, hideClose = false, overlayOpacity, isClosing = false, preventCloseRef, ...props }, ref) => {
   // z-index가 높게 설정된 경우 overlay도 함께 높임
   const hasHighZIndex = className?.includes('z-[');
   // z-index 값을 추출하여 overlay는 content보다 1 낮게 설정
@@ -96,6 +98,11 @@ const DialogContent = React.forwardRef<
       ref={ref}
       asChild
       onInteractOutside={(e) => {
+        // 파일 선택기 열려 있는 동안 모달 닫힘 방지
+        if (preventCloseRef?.current) {
+          e.preventDefault();
+          return;
+        }
         // 파일 입력 다이얼로그가 열릴 때 모달이 닫히지 않도록
         const target = e.target as HTMLElement;
         // 파일 입력 버튼 클릭 시 모달 닫힘 방지

@@ -44,17 +44,31 @@ export const issuesApi = {
   complete: (issueSid: number | string, data?: { reason?: string }) =>
     apiClient.patch(`issues/${issueSid}/complete`, data ?? {}),
 
-  /** I003_IFD_010 - 이슈 등록
-   * 요청: { title, content, category, priority, referenceIds? }
+  /** I003_IFD_010 - 이슈 등록 (multipart/form-data)
+   * request: { title, content, category, priority, referenceIds? }
+   * files: 첨부 파일 (선택, 파일당 최대 10MB)
    * 응답: { sid, message }
    */
-  register: (data: {
-    title: string;
-    content: string;
-    category: number;
-    priority: number;
-    referenceIds?: string[];
-  }) => apiClient.post('issues/register', data),
+  register: (
+    data: {
+      title: string;
+      content: string;
+      category: number;
+      priority: number;
+      referenceIds?: string[];
+    },
+    files?: File[]
+  ) => {
+    const formData = new FormData();
+    const requestBlob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+    formData.append('request', requestBlob, 'request.json');
+    const validFiles = files?.filter((f) => f && f.size > 0) ?? [];
+    validFiles.forEach((file) => formData.append('files', file, file.name));
+    if (import.meta.env.DEV && validFiles.length > 0) {
+      console.log('[issues/register] 첨부 파일:', validFiles.length, '개', validFiles.map((f) => f.name));
+    }
+    return apiClient.post('issues/register', formData);
+  },
 
   /** I003_IFD_013 - 카테고리 조회 */
   getCategories: () => apiClient.get('issues/categories'),

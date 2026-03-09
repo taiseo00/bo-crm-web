@@ -19,6 +19,10 @@ const createClient = (baseURL: string) => {
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    // FormData 전송 시 Content-Type 제거 → 브라우저가 boundary 포함 multipart로 설정
+    if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+      delete config.headers['Content-Type'];
+    }
     // HTTP 요청 내용 로깅
     console.log('[HTTP 요청]', {
       method: config.method?.toUpperCase(),

@@ -126,6 +126,21 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
     });
   }, [apiDetailRaw?.comments, getUserName]);
 
+  /** API 응답의 첨부파일을 { id, name, size, type, url? } 형식으로 정규화 */
+  const normalizeAttachments = (raw: Record<string, unknown>): Array<{ id: string; name: string; size: number; type: string; url?: string }> => {
+    const arr = (raw.attachments ?? raw.files ?? raw.fileList ?? []) as unknown[];
+    if (!Array.isArray(arr) || arr.length === 0) return [];
+    return arr
+      .filter((item): item is Record<string, unknown> => item != null && typeof item === 'object')
+      .map((item, i) => ({
+        id: String(item.id ?? item.fileSid ?? item.sid ?? item.fileId ?? `file-${i}`),
+        name: String(item.name ?? item.fileName ?? item.originalFilename ?? item.filename ?? '파일'),
+        size: Number(item.size ?? item.fileSize ?? item.fileLength ?? 0),
+        type: String(item.type ?? item.contentType ?? item.fileType ?? 'application/octet-stream'),
+        url: typeof item.url === 'string' ? item.url : typeof item.path === 'string' ? item.path : undefined,
+      }));
+  };
+
   const apiDetail = useMemo(() => {
     if (!apiDetailRaw) return null;
     const raw = apiDetailRaw as Record<string, unknown>;
@@ -145,7 +160,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
       updatedAt: new Date(apiDetailRaw.updatedAt ?? apiDetailRaw.createdAt),
       category: String(apiDetailRaw.category ?? ''),
       relatedIssues: (raw.relatedIssues as string[] | undefined) ?? [],
-      attachments: (raw.attachments as Array<{ id: string; name: string; size: number; type: string; url?: string }> | undefined) ?? [],
+      attachments: normalizeAttachments(raw),
       reopened: (raw.reopened as boolean | undefined) ?? false,
       resolvedDate: raw.resolvedDate ? new Date(raw.resolvedDate as string) : undefined,
     };

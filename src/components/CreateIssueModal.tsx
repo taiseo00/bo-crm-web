@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { flushSync } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { useApp } from '../context/AppContext';
@@ -27,6 +29,8 @@ interface CreateIssueModalProps {
   onClose: () => void;
 }
 
+const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
+
 const priorityToCode = (p: Priority): number => {
   const map = {
     [Priority.LOW]: 0,
@@ -50,13 +54,15 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
   });
 
   const [attachments, setAttachments] = useState<File[]>([]);
-  const [errors, setErrors] = useState<{ title?: string; description?: string; category?: string }>({});
+  const [errors, setErrors] = useState<{ title?: string; description?: string; category?: string; attachments?: string }>({});
   const [selectedCC, setSelectedCC] = useState<Array<{ id: string; name: string }>>([]);
   const [selectedRelatedIssues, setSelectedRelatedIssues] = useState<string[]>([]);
   const [isAssigneeModalOpen, setIsAssigneeModalOpen] = useState(false);
   const [isRelatedIssuesModalOpen, setIsRelatedIssuesModalOpen] = useState(false);
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const filePickerOpenRef = useRef(false);
 
   // 모달이 열릴 때 API에서 카테고리 조회
   useEffect(() => {
@@ -121,17 +127,25 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
 
     setIsSubmitting(true);
     try {
-      await issuesApi.register({
-        title: formData.title,
-        content: formData.description,
-        category: formData.category ? Number(formData.category) : (categories[0]?.code ?? 0),
-        priority: priorityToCode(formData.priority),
-        referenceIds: selectedCC.length > 0 ? selectedCC.map((c) => c.id) : undefined,
-      });
-      toast.success('이슈가 성공적으로 등록되었습니다.');
+      const res = await issuesApi.register(
+        {
+          title: formData.title,
+          content: formData.description,
+          category: formData.category ? Number(formData.category) : (categories[0]?.code ?? 0),
+          priority: priorityToCode(formData.priority),
+          referenceIds: selectedCC.length > 0 ? selectedCC.map((c) => c.id) : undefined,
+        },
+        attachments.length > 0 ? attachments : undefined
+      );
+      const savedSid = (res?.data as { sid?: number })?.sid;
+      toast.success(
+        attachments.length > 0
+          ? `이슈가 등록되었습니다. (첨부 파일 ${attachments.length}개 업로드됨)`
+          : '이슈가 성공적으로 등록되었습니다.'
+      );
       isClosingBySubmitRef.current = true;
       onClose(); // 즉시 모달 닫기
-      await invalidateOnStatusChange(queryClient);
+      await invalidateOnStatusChange(queryClient, savedSid != null ? String(savedSid) : undefined);
       addIssue({
         ...formData,
         reporterId: user.id,
@@ -140,18 +154,14 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
         readLevel: Rank.SAWON,
         relatedIssues: selectedRelatedIssues.length > 0 ? selectedRelatedIssues : undefined
       });
-    } catch {
+    } catch (err: unknown) {
       setIsSubmitting(false);
-      toast.error('이슈 등록에 실패했습니다. 다시 시도해주세요.');
-      addIssue({
-        ...formData,
-        reporterId: user.id,
-        reporterName: user.name || '',
-        cc: selectedCC,
-        readLevel: Rank.SAWON,
-        relatedIssues: selectedRelatedIssues.length > 0 ? selectedRelatedIssues : undefined
-      });
-      onClose();
+      const res = (err as { response?: { data?: Record<string, unknown> } })?.response?.data;
+      const msg =
+        (typeof res?.message === 'string' ? res.message : null) ??
+        (typeof res?.error === 'string' ? res.error : null) ??
+        '이슈 등록에 실패했습니다. 다시 시도해주세요.';
+      toast.error(msg);
     }
   };
 
@@ -172,7 +182,11 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open && isSubmitting) return; if (!open) handleCancel(); }}>
-      <DialogContent className="max-w-[90vw] md:max-w-5xl max-h-[90vh] md:max-h-[90vh] overflow-y-auto z-[10005] mx-2 md:mx-auto" overlayOpacity={0.5}>
+      <DialogContent
+        className="max-w-[90vw] md:max-w-5xl max-h-[90vh] md:max-h-[90vh] overflow-y-auto z-[10005] mx-2 md:mx-auto"
+        overlayOpacity={0.5}
+        preventCloseRef={filePickerOpenRef}
+      >
         <VisuallyHidden>
           <DialogTitle>새 이슈 등록</DialogTitle>
           <DialogDescription>새로운 이슈를 등록하고 관리하세요.</DialogDescription>
@@ -245,36 +259,72 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
               {errors.description && <p className="text-red-500 text-sm mt-1">{errors.description}</p>}
             </div>
 
-            {/* 첨부 파일 */}
-            <div>
+            {/* 첨부 파일 - input을 body에 포털하여 Dialog 포커스 트랩 영향 회피 */}
+            {typeof document !== 'undefined' &&
+              createPortal(
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  multiple
+                  tabIndex={-1}
+                  aria-hidden
+                  style={{ position: 'absolute', left: -9999, width: 1, height: 1, opacity: 0 }}
+                  onChange={(e) => {
+                    const files = e.target.files;
+                    if (!files?.length) return;
+                    const oversized = Array.from(files).filter((f) => f.size > MAX_FILE_SIZE_BYTES);
+                    if (oversized.length > 0) {
+                      setErrors((prev) => ({
+                        ...prev,
+                        attachments: `파일당 최대 10MB까지 업로드 가능합니다. (초과: ${oversized.map((f) => f.name).join(', ')})`,
+                      }));
+                      e.target.value = '';
+                      return;
+                    }
+                    setErrors((prev) => ({ ...prev, attachments: undefined }));
+                    flushSync(() => {
+                      setAttachments((prev) => [...prev, ...Array.from(files)]);
+                    });
+                    e.target.value = '';
+                  }}
+                />,
+                document.body
+              )}
+            <div data-file-attach-button="true">
               <label className="block text-sm font-semibold text-gray-700 mb-2">
                 <Paperclip className="w-4 h-4 inline mr-2" />
                 첨부 파일
               </label>
-              <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-water-blue-500 transition-colors">
-                <input
-                  type="file"
-                  id="attachments"
-                  multiple
-                  className="hidden"
-                  onChange={(e) => {
-                    if (e.target.files) {
-                      setAttachments(prev => [...prev, ...Array.from(e.target.files!)]);
-                    }
+              <div className="relative border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-water-blue-500 transition-colors min-h-[120px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    filePickerOpenRef.current = true;
+                    fileInputRef.current?.click();
+                    setTimeout(() => { filePickerOpenRef.current = false; }, 3000);
                   }}
+                  className="absolute inset-0 w-full h-full z-10 cursor-pointer focus:outline-none focus:ring-2 focus:ring-water-blue-500 focus:ring-inset rounded-lg"
                 />
-                <label
-                  htmlFor="attachments"
-                  className="cursor-pointer block"
-                >
+                <div className="pointer-events-none relative z-0">
                   <Upload className="w-10 h-10 text-gray-400 mx-auto mb-2" />
-                  <p className="text-sm text-gray-600 mb-1">파일을 드래그하거나 클릭하여 업로드하세요</p>
-                  <p className="text-xs text-gray-400">모든 파일 형식 지원 (최대 10MB)</p>
-                </label>
+                  <p className="text-sm text-gray-600 mb-1">파일을 클릭하여 선택하세요</p>
+                  <p className="text-xs text-gray-400">파일당 최대 10MB</p>
+                </div>
+                {errors.attachments && <p className="text-red-500 text-sm mt-2 relative z-20">{errors.attachments}</p>}
+
+                {/* 업로드 준비 상태 표시 - z-20으로 input 위에 올려 X 버튼 클릭 가능 */}
+                {attachments.length > 0 && (
+                  <div className="mt-3 flex items-center gap-2 px-3 py-2 bg-water-blue-50 border border-water-blue-200 rounded-lg relative z-20">
+                    <Paperclip className="w-4 h-4 text-water-blue-600 flex-shrink-0" />
+                    <span className="text-sm font-medium text-water-blue-800">
+                      {attachments.length}개 파일 준비됨 (등록 시 함께 업로드)
+                    </span>
+                  </div>
+                )}
 
                 {/* 업로드된 파일 목록 */}
                 {attachments.length > 0 && (
-                  <div className="mt-4 space-y-2">
+                  <div className="mt-4 space-y-2 relative z-20">
                     {attachments.map((file, idx) => (
                       <div key={idx} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg border border-gray-200">
                         <div className="flex items-center space-x-2 flex-1 min-w-0">
@@ -302,7 +352,6 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
                   </div>
                 )}
               </div>
-              <p className="text-xs text-gray-500 mt-1">* 실제 업로드 기능은 아직 구현되지 않았습니다.</p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
