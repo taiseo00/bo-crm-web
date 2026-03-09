@@ -128,18 +128,16 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
     });
   }, [apiDetailRaw?.comments, getUserName]);
 
-  /** API 응답의 첨부파일을 { id, name, size, type, url? } 형식으로 정규화 */
-  const normalizeAttachments = (raw: Record<string, unknown>): Array<{ id: string; name: string; size: number; type: string; url?: string }> => {
+  /** API 응답의 첨부파일을 { id, name, url? } 형식으로 정규화 (files: fileSid, originName, fileUrl) */
+  const normalizeAttachments = (raw: Record<string, unknown>): Array<{ id: string; name: string; url?: string }> => {
     const arr = (raw.attachments ?? raw.files ?? raw.fileList ?? []) as unknown[];
     if (!Array.isArray(arr) || arr.length === 0) return [];
     return arr
       .filter((item): item is Record<string, unknown> => item != null && typeof item === 'object')
       .map((item, i) => ({
         id: String(item.id ?? item.fileSid ?? item.sid ?? item.fileId ?? `file-${i}`),
-        name: String(item.name ?? item.fileName ?? item.originalFilename ?? item.filename ?? '파일'),
-        size: Number(item.size ?? item.fileSize ?? item.fileLength ?? 0),
-        type: String(item.type ?? item.contentType ?? item.fileType ?? 'application/octet-stream'),
-        url: typeof item.url === 'string' ? item.url : typeof item.path === 'string' ? item.path : undefined,
+        name: String(item.originName ?? item.name ?? item.fileName ?? item.originalFilename ?? item.filename ?? '파일'),
+        url: typeof item.fileUrl === 'string' ? item.fileUrl : typeof item.url === 'string' ? item.url : typeof item.path === 'string' ? item.path : undefined,
       }));
   };
 
@@ -855,20 +853,19 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                       <span className="text-sm text-gray-500">({issue.attachments.length}개)</span>
                     </div>
                     <div className="space-y-2">
-                      {issue.attachments.map((attachment: { id: string; name: string; size: number; type: string; url?: string }) => {
-                        const formatFileSize = (bytes: number) => {
-                          if (bytes < 1024) return bytes + ' B';
-                          if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB';
-                          return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
-                        };
-
-                        const getFileIcon = (type: string) => {
-                          if (type.includes('pdf')) return 'text-red-500';
-                          if (type.includes('word') || type.includes('document')) return 'text-blue-500';
-                          if (type.includes('excel') || type.includes('spreadsheet')) return 'text-green-500';
-                          if (type.includes('image')) return 'text-purple-500';
+                      {issue.attachments.map((attachment: { id: string; name: string; url?: string }) => {
+                        const getFileIcon = (name: string) => {
+                          const ext = name.split('.').pop()?.toLowerCase() ?? '';
+                          if (['pdf'].includes(ext)) return 'text-red-500';
+                          if (['doc', 'docx'].includes(ext)) return 'text-blue-500';
+                          if (['xls', 'xlsx'].includes(ext)) return 'text-green-500';
+                          if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) return 'text-purple-500';
                           return 'text-gray-500';
                         };
+
+                        const downloadUrl = attachment.url
+                          ? (attachment.url.startsWith('http') ? attachment.url : attachment.url)
+                          : null;
 
                         return (
                           <div
@@ -876,21 +873,24 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                             className="flex items-center justify-between p-3 bg-gray-50 hover:bg-gray-100 rounded-lg border border-gray-200 transition-colors group"
                           >
                             <div className="flex items-center space-x-3 flex-1 min-w-0">
-                              <div className={`flex-shrink-0 ${getFileIcon(attachment.type)}`}>
+                              <div className={`flex-shrink-0 ${getFileIcon(attachment.name)}`}>
                                 <File className="w-5 h-5" />
                               </div>
                               <div className="flex-1 min-w-0">
                                 <p className="text-sm font-medium text-gray-800 truncate">{attachment.name}</p>
-                                <p className="text-xs text-gray-500">{formatFileSize(attachment.size)}</p>
                               </div>
                             </div>
                             <button
                               onClick={() => {
-                                if (attachment.url) {
-                                  window.open(attachment.url, '_blank');
-                                } else {
-                                  // 실제 다운로드 기능은 구현되지 않았으므로 알림만 표시
-                                  alert(`파일 다운로드: ${attachment.name}\n(실제 다운로드 기능은 구현되지 않았습니다.)`);
+                                if (downloadUrl) {
+                                  const a = document.createElement('a');
+                                  a.href = downloadUrl;
+                                  a.download = attachment.name;
+                                  a.target = '_blank';
+                                  a.rel = 'noopener noreferrer';
+                                  document.body.appendChild(a);
+                                  a.click();
+                                  document.body.removeChild(a);
                                 }
                               }}
                               className="ml-3 flex-shrink-0 p-2 text-water-blue-600 hover:bg-water-blue-50 rounded-lg transition-colors"
