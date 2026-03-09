@@ -11,8 +11,19 @@ export const issuesApi = {
   /** I002_IFD_002 - 이슈 검색 */
   search: (keyword: string) => apiClient.get('issues/search', { params: { keyword } }),
 
-  /** I003_IFD_001 - 이슈 상세 조회 */
-  getDetail: (issueSid: number | string) => apiClient.get(`issues/${issueSid}`),
+  /** I003_IFD_001 - 이슈 상세 조회 (responseType: text로 raw 수신 후 파싱 - res.data undefined 회피) */
+  getDetail: (issueSid: number | string) =>
+    apiClient.get(`issues/${issueSid}`, { responseType: 'text' }).then((res) => {
+      const raw = res.data;
+      if (typeof raw === 'string' && raw.trim()) {
+        try {
+          return { ...res, data: JSON.parse(raw) };
+        } catch {
+          return res;
+        }
+      }
+      return res;
+    }),
 
   /** I003_IFD_002 - 이슈 수정 */
   update: (issueSid: number | string, data: { title?: string; description?: string; category?: number; priority?: number }) =>
@@ -64,9 +75,6 @@ export const issuesApi = {
     formData.append('request', requestBlob, 'request.json');
     const validFiles = files?.filter((f) => f && f.size > 0) ?? [];
     validFiles.forEach((file) => formData.append('files', file, file.name));
-    if (import.meta.env.DEV && validFiles.length > 0) {
-      console.log('[issues/register] 첨부 파일:', validFiles.length, '개', validFiles.map((f) => f.name));
-    }
     return apiClient.post('issues/register', formData);
   },
 

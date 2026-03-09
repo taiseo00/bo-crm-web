@@ -23,18 +23,26 @@ export function parseArray<T = unknown>(raw: unknown): T[] {
   return arr as T[];
 }
 
-/** 단일 객체 추출 (직접 객체, data, result) */
+/** 단일 객체 추출 (직접 객체, data, result, body) */
 export function parseObject<T = unknown>(raw: unknown): T | null {
-  if (!raw || typeof raw !== 'object') return null;
-  if (!Array.isArray(raw)) {
-    const o = raw as Record<string, unknown>;
-    if (o.data !== undefined && o.data !== null && typeof o.data === 'object' && !Array.isArray(o.data))
-      return o.data as T;
-    if (o.result !== undefined && o.result !== null && typeof o.result === 'object' && !Array.isArray(o.result))
-      return o.result as T;
-    return raw as T;
+  if (raw === undefined || raw === null) return null;
+  // JSON 문자열인 경우 파싱
+  if (typeof raw === 'string') {
+    try {
+      raw = JSON.parse(raw) as unknown;
+    } catch {
+      return null;
+    }
   }
-  return null;
+  if (typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const o = raw as Record<string, unknown>;
+  if (o.data !== undefined && o.data !== null && typeof o.data === 'object' && !Array.isArray(o.data))
+    return o.data as T;
+  if (o.result !== undefined && o.result !== null && typeof o.result === 'object' && !Array.isArray(o.result))
+    return o.result as T;
+  if (o.body !== undefined && o.body !== null && typeof o.body === 'object' && !Array.isArray(o.body))
+    return o.body as T;
+  return raw as T;
 }
 
 /** 배열 또는 객체 (배열이면 첫 요소, 없으면 null) */

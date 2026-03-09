@@ -82,6 +82,8 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
     queryFn: async () => {
       if (!currentIssueId) return null;
       const res = await issuesApi.getDetail(currentIssueId);
+      // res.data가 undefined일 수 있음 - 다양한 응답 구조 대응
+      const responseData = res?.data ?? res;
       const raw = parseObject<{
         issueSid: number;
         title: string;
@@ -94,7 +96,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
         createdAt: string;
         updatedAt?: string;
         comments?: Array<{ commnetSid?: number; commentSid?: number; content?: string; userId?: string; commentDate?: string }>;
-      }>(res.data) ?? res.data;
+      }>(responseData) ?? (typeof responseData === 'object' && responseData !== null ? responseData : null);
       return raw && (raw.issueSid != null || raw.title) ? raw : null;
     },
     enabled: !!currentIssueId && isOpen,

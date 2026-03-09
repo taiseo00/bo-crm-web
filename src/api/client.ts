@@ -1,6 +1,8 @@
 /**
- * 인터페이스 정의서 v1.2 기반 API 클라이언트
- * 모든 API에 Bearer 토큰 자동 첨부
+ * API 클라이언트
+ * - Bearer 토큰 자동 첨부
+ * - FormData 전송 시 Content-Type 자동 처리
+ * - 401 시 로그인 페이지로 리다이렉트
  */
 
 import axios from 'axios';
@@ -8,7 +10,7 @@ import axios from 'axios';
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/';
 const GATEWAY_BASE = import.meta.env.VITE_GATEWAY_BASE_URL ?? '/gateway/';
 
-const createClient = (baseURL: string) => {
+function createClient(baseURL: string) {
   const client = axios.create({
     baseURL,
     headers: { 'Content-Type': 'application/json' },
@@ -19,25 +21,19 @@ const createClient = (baseURL: string) => {
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
-    // FormData 전송 시 Content-Type 제거 → 브라우저가 boundary 포함 multipart로 설정
     if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
       delete config.headers['Content-Type'];
     }
-    // HTTP 요청 내용 로깅
-    console.log('[HTTP 요청]', {
-      method: config.method?.toUpperCase(),
-      baseURL: config.baseURL,
-      url: config.url,
-      params: config.params,
-      data: config.data,
-    });
+    if (import.meta.env.DEV) {
+      console.log('[HTTP 요청]', config.method?.toUpperCase(), (config.baseURL ?? '') + (config.url ?? ''), config.params ?? '');
+    }
     return config;
   });
 
   client.interceptors.response.use(
     (res) => {
-      if (res.data === undefined && import.meta.env.DEV) {
-        console.warn('[API 응답] data가 undefined:', { url: res.config?.url, status: res.status, headers: res.headers });
+      if (import.meta.env.DEV) {
+        console.log('[HTTP 응답]', res.status, res.config.url ?? '', res.data === undefined ? '(data undefined)' : res.data);
       }
       return res;
     },
@@ -52,10 +48,7 @@ const createClient = (baseURL: string) => {
   );
 
   return client;
-};
+}
 
-/** /api → 192.168.20.51:8080 (이슈, 대시보드, 알림 등) */
 export const apiClient = createClient(API_BASE);
-
-/** /gateway → main.ksmartpia.kr (로그인, 유저 목록 등) */
 export const gatewayClient = createClient(GATEWAY_BASE);

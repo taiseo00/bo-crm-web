@@ -20,7 +20,6 @@ export interface LoginResponse {
 export const loginApi = async (username: string, password: string): Promise<LoginResponse> => {
   try {
     const body = { id: username, password };
-    console.log('[HTTP 요청]', { method: 'POST', url: LOGIN_URL, data: body });
     const { data } = await axios.post<LoginResponse>(LOGIN_URL, body, {
       headers: { 'Content-Type': 'application/json' },
     });
