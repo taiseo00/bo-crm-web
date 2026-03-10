@@ -863,9 +863,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                           return 'text-gray-500';
                         };
 
-                        const downloadUrl = attachment.url
-                          ? (attachment.url.startsWith('http') ? attachment.url : attachment.url)
-                          : null;
+                        const downloadUrl = `/api/files/download/${attachment.id}`;
 
                         return (
                           <div
@@ -881,16 +879,22 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                               </div>
                             </div>
                             <button
-                              onClick={() => {
-                                if (downloadUrl) {
+                              onClick={async () => {
+                                try {
+                                  const token = localStorage.getItem('token');
+                                  const headers: HeadersInit = {};
+                                  if (token) headers.Authorization = `Bearer ${token}`;
+                                  const res = await fetch(downloadUrl, { credentials: 'include', headers });
+                                  if (!res.ok) throw new Error(`다운로드 실패 (${res.status})`);
+                                  const blob = await res.blob();
+                                  const url = URL.createObjectURL(blob);
                                   const a = document.createElement('a');
-                                  a.href = downloadUrl;
+                                  a.href = url;
                                   a.download = attachment.name;
-                                  a.target = '_blank';
-                                  a.rel = 'noopener noreferrer';
-                                  document.body.appendChild(a);
                                   a.click();
-                                  document.body.removeChild(a);
+                                  URL.revokeObjectURL(url);
+                                } catch {
+                                  alert('파일 다운로드에 실패했습니다.');
                                 }
                               }}
                               className="ml-3 flex-shrink-0 p-2 text-water-blue-600 hover:bg-water-blue-50 rounded-lg transition-colors"
