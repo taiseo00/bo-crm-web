@@ -5,7 +5,7 @@ import { meetingsApi, issuesApi, parseArray } from '../api';
 import { invalidateOnStatusChange } from '../query/invalidateDashboard';
 import { useUserNames } from '../hooks/useUserNames';
 import { Priority, IssueStatus, RankLevel, StatusCode } from '../types';
-import { Calendar as CalendarIcon, CheckCircle2, FileText, Clock, Search, Filter, ArrowUpDown, X, User, Paperclip, Link as LinkIcon, ExternalLink, ArrowLeft } from 'lucide-react';
+import { Calendar as CalendarIcon, CheckCircle2, FileText, Clock, Search, Filter, ArrowUpDown, X, User, Paperclip, Link as LinkIcon, ExternalLink, ArrowLeft, File, Download } from 'lucide-react';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { motion } from 'framer-motion';
@@ -136,23 +136,53 @@ const DetailView: React.FC<{
         </div>
       )}
 
-      {/* 첨부 파일 */}
+      {/* 첨부 파일 - GET /api/files/download/{fileSid} */}
       {ticket.attachments && ticket.attachments.length > 0 && (
         <div className="mb-4 md:mb-5">
           <h3 className="text-xs md:text-sm font-semibold text-gray-700 mb-2">첨부 파일</h3>
           <div className="bg-white rounded-lg p-3 md:p-4 border border-gray-200">
-            <div className="space-y-1.5 md:space-y-2">
-              {ticket.attachments.map((attachment: any) => (
-                <div key={attachment.id} className="flex items-center gap-2 text-xs md:text-sm text-gray-700">
-                  <Paperclip className="w-3.5 h-3.5 md:w-4 md:h-4 text-gray-400 flex-shrink-0" />
-                  <span className="truncate flex-1 min-w-0">{attachment.name}</span>
-                  {attachment.size && (
-                    <span className="text-xs text-gray-500 flex-shrink-0">
-                      ({(attachment.size / 1024 / 1024).toFixed(2)} MB)
-                    </span>
-                  )}
-                </div>
-              ))}
+            <div className="space-y-2">
+              {ticket.attachments.map((attachment: { id: string; name: string; size?: number }) => {
+                const downloadUrl = `/api/files/download/${attachment.id}`;
+                return (
+                  <div key={attachment.id} className="flex items-center justify-between gap-2 p-2 bg-gray-50 hover:bg-gray-100 rounded-lg border border-gray-200">
+                    <div className="flex items-center gap-2 flex-1 min-w-0">
+                      <File className="w-3.5 h-3.5 md:w-4 md:h-4 text-gray-400 flex-shrink-0" />
+                      <span className="truncate text-xs md:text-sm text-gray-700">{attachment.name}</span>
+                      {attachment.size != null && attachment.size > 0 && (
+                        <span className="text-xs text-gray-500 flex-shrink-0">
+                          ({(attachment.size / 1024 / 1024).toFixed(2)} MB)
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const token = localStorage.getItem('token');
+                          const headers: HeadersInit = {};
+                          if (token) headers.Authorization = `Bearer ${token}`;
+                          const res = await fetch(downloadUrl, { credentials: 'include', headers });
+                          if (!res.ok) throw new Error(`다운로드 실패 (${res.status})`);
+                          const blob = await res.blob();
+                          const url = URL.createObjectURL(blob);
+                          const a = document.createElement('a');
+                          a.href = url;
+                          a.download = attachment.name;
+                          a.click();
+                          URL.revokeObjectURL(url);
+                        } catch {
+                          alert('파일 다운로드에 실패했습니다.');
+                        }
+                      }}
+                      className="p-1.5 text-water-blue-600 hover:bg-water-blue-50 rounded transition-colors flex-shrink-0"
+                      title="다운로드"
+                    >
+                      <Download className="w-3.5 h-3.5 md:w-4 md:h-4" />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -399,6 +429,41 @@ const MeetingAgendas: React.FC = () => {
   const selectedAgenda = selectedTicket ? meetingAgendas.find(a => a.issueId === selectedTicket.id) : null;
   const selectedIndex = selectedTicket ? filteredAndSortedTickets.findIndex(t => t.id === selectedId) : -1;
 
+  // 선택된 이슈의 상세(첨부파일 포함) 조회
+  const { data: selectedIssueDetail } = useQuery({
+    queryKey: ['issue', 'detail', selectedTicket?.id],
+    queryFn: async () => {
+      const res = await issuesApi.getDetail(selectedTicket!.id);
+      return res?.data;
+    },
+    enabled: !!selectedTicket?.id,
+  });
+
+  /** API 응답의 첨부파일을 { id, name, url? } 형식으로 정규화 */
+  const normalizeAttachments = (raw: Record<string, unknown> | null | undefined): Array<{ id: string; name: string; url?: string }> => {
+    if (!raw || typeof raw !== 'object') return [];
+    const arr = (raw.attachments ?? raw.files ?? raw.fileList ?? []) as unknown[];
+    if (!Array.isArray(arr) || arr.length === 0) return [];
+    return arr
+      .filter((item): item is Record<string, unknown> => item != null && typeof item === 'object')
+      .map((item, i) => ({
+        id: String(item.id ?? item.fileSid ?? item.sid ?? item.fileId ?? `file-${i}`),
+        name: String(item.originName ?? item.name ?? item.fileName ?? item.originalFilename ?? item.filename ?? '파일'),
+        url: typeof item.fileUrl === 'string' ? item.fileUrl : typeof item.url === 'string' ? item.url : typeof item.path === 'string' ? item.path : undefined,
+      }));
+  };
+
+  // 상세 API 응답(첨부파일, 연관이슈, 카테고리)을 병합한 표시용 티켓
+  const displayTicket = useMemo(() => {
+    if (!selectedTicket) return null;
+    const raw = selectedIssueDetail as Record<string, unknown> | undefined;
+    const detailAttachments = raw ? normalizeAttachments(raw) : undefined;
+    const attachments = detailAttachments?.length ? detailAttachments : selectedTicket.attachments;
+    const relatedIssues = (raw?.relatedIssues as string[] | undefined) ?? selectedTicket.relatedIssues;
+    const category = raw?.category != null ? String(raw.category) : selectedTicket.category;
+    return { ...selectedTicket, attachments, relatedIssues, category };
+  }, [selectedTicket, selectedIssueDetail]);
+
   // 좁은 화면( md 미만 ) 여부 — 좁을 땐 목록부터 보이도록 자동 선택 안 함
   const [isNarrowViewport, setIsNarrowViewport] = useState(
     typeof window !== 'undefined' ? !window.matchMedia('(min-width: 768px)').matches : true
@@ -579,16 +644,16 @@ const MeetingAgendas: React.FC = () => {
           animate={{ opacity: 1, x: 0 }}
           transition={{ delay: 0.2, duration: 0.4 }}
         >
-          {selectedTicket ? (
+          {displayTicket ? (
             <motion.div
               className="w-full p-4 md:p-6 flex flex-col min-h-0"
-              key={selectedTicket.id}
+              key={displayTicket.id}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.25 }}
             >
               <DetailView
-                ticket={selectedTicket}
+                ticket={displayTicket}
                 agenda={selectedAgenda}
                 onComplete={handleComplete}
                 onViewDetail={(ticketId) => {
@@ -617,7 +682,7 @@ const MeetingAgendas: React.FC = () => {
         </motion.div>
 
         {/* 모바일 상세 뷰 (전체 화면 오버레이, 사이드바/헤더 위에 표시해 버튼 클릭 가능) */}
-        {selectedTicket && (
+        {selectedTicket && displayTicket && (
           <motion.div
             className="md:hidden fixed inset-0 bg-white z-[80] flex flex-col overflow-hidden"
             initial={{ x: '100%' }}
@@ -644,7 +709,7 @@ const MeetingAgendas: React.FC = () => {
             </div>
             <div className="flex-1 min-h-0 p-4 flex flex-col">
               <DetailView
-                ticket={selectedTicket}
+                ticket={displayTicket}
                 agenda={selectedAgenda}
                 onComplete={handleComplete}
                 onViewDetail={(ticketId) => {
