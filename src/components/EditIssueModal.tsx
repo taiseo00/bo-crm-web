@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useApp } from '../context/AppContext';
-import { issuesApi } from '../api';
+import { issuesApi, parseArray } from '../api';
 import { invalidateOnStatusChange } from '../query/invalidateDashboard';
+import type { Issue } from '../types';
 import { Priority, Rank } from '../types';
 import { Save, X, Upload, Link as LinkIcon, Paperclip, File } from 'lucide-react';
 import { AssigneeAssignment } from './AssigneeAssignment';
@@ -19,6 +20,8 @@ import {
 
 interface EditIssueModalProps {
   issueId: string;
+  /** 부모에서 전달 시 context 조회 없이 사용 (API 상세에서 연 이슈 수정 시 필수) */
+  issue?: Issue;
   isOpen: boolean;
   onClose: () => void;
   onSuccess?: () => void; // 수정 성공 시 콜백
@@ -29,11 +32,12 @@ const priorityToCode = (p: Priority): number => {
   return map[p] ?? 1;
 };
 
-const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, isOpen, onClose, onSuccess }) => {
+const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issueProp, isOpen, onClose, onSuccess }) => {
   const queryClient = useQueryClient();
   const { user, issues, updateIssue } = useApp();
 
-  const issue = issues.find(i => i.id === issueId);
+  // 부모에서 전달된 issue 우선 사용 (API 상세 조회 이슈), 없으면 context에서 조회
+  const issue = issueProp ?? issues.find(i => i.id === issueId);
 
   const [formData, setFormData] = useState({
     title: '',
@@ -49,25 +53,32 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, isOpen, onClos
   const [selectedRelatedIssues, setSelectedRelatedIssues] = useState<string[]>([]);
   const [isAssigneeModalOpen, setIsAssigneeModalOpen] = useState(false);
   const [isRelatedIssuesModalOpen, setIsRelatedIssuesModalOpen] = useState(false);
+  const [categories, setCategories] = useState<Array<{ code: number; name: string }>>([]);
 
-  const categories = [
-    '설비관리',
-    '시스템개선',
-    '안전관리',
-    '품질관리',
-    '시설확충',
-    '데이터관리',
-    '기타'
-  ];
+  // 모달이 열릴 때 API에서 카테고리 조회
+  useEffect(() => {
+    if (isOpen) {
+      issuesApi.getCategories()
+        .then((res) => {
+          const data = parseArray<{ code: number; name: string }>(res?.data ?? []);
+          setCategories(data);
+        })
+        .catch(() => setCategories([]));
+    }
+  }, [isOpen]);
 
   // 이슈 데이터 로드
   useEffect(() => {
     if (issue && isOpen) {
+      // API는 category를 숫자(code)로 반환, select value는 문자열로 사용
+      const catVal = issue.category != null && String(issue.category).trim() !== ''
+        ? String(issue.category)
+        : '';
       setFormData({
         title: issue.title,
         description: issue.description,
         priority: issue.priority,
-        category: issue.category,
+        category: catVal,
         cc: issue.cc || [],
         readLevel: issue.readLevel
       });
@@ -122,9 +133,7 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, isOpen, onClos
     e.preventDefault();
     if (!validateForm() || !issue) return;
 
-    const categoryNum = typeof formData.category === 'string' && /^\d+$/.test(formData.category)
-      ? Number(formData.category)
-      : 0;
+    const categoryNum = formData.category ? Number(formData.category) : (categories[0]?.code ?? 0);
 
     try {
       await issuesApi.update(issueId, {
@@ -133,11 +142,12 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, isOpen, onClos
         category: categoryNum,
         priority: priorityToCode(formData.priority),
       });
+      const categoryName = categories.find(c => String(c.code) === formData.category)?.name ?? formData.category;
       updateIssue(issueId, {
         title: formData.title,
         description: formData.description,
         priority: formData.priority,
-        category: formData.category,
+        category: categoryName,
         cc: selectedCC,
         relatedIssues: selectedRelatedIssues.length > 0 ? selectedRelatedIssues : undefined
       });
@@ -277,7 +287,6 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, isOpen, onClos
                   </div>
                 )}
               </div>
-              <p className="text-xs text-gray-500 mt-1">* 실제 업로드 기능은 아직 구현되지 않았습니다.</p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -316,7 +325,7 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, isOpen, onClos
                 >
                   <option value="">카테고리 선택</option>
                   {categories.map(cat => (
-                    <option key={cat} value={cat}>{cat}</option>
+                    <option key={cat.code} value={cat.code}>{cat.name}</option>
                   ))}
                 </select>
                 {errors.category && <p className="text-red-500 text-sm mt-1">{errors.category}</p>}

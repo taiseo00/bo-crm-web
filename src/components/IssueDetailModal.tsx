@@ -1586,6 +1586,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
       {issue && (
         <EditIssueModal
           issueId={issue.id}
+          issue={issue}
           isOpen={showEditModal}
           onClose={() => setShowEditModal(false)}
           onSuccess={() => {
