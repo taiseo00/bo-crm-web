@@ -201,6 +201,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
   const [showRevertToPendingModal, setShowRevertToPendingModal] = useState(false);
   const [showReopenModal, setShowReopenModal] = useState(false);
   const [showCompleteConfirmModal, setShowCompleteConfirmModal] = useState(false);
+  const [showCancelMeetingModal, setShowCancelMeetingModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [relatedIssuesSlideIndex, setRelatedIssuesSlideIndex] = useState(0);
   const [showCompletionAnimation, setShowCompletionAnimation] = useState(false);
@@ -486,6 +487,29 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
       const msg = axiosErr.response?.data && typeof axiosErr.response.data === 'object' && 'message' in axiosErr.response.data
         ? String((axiosErr.response.data as { message?: string }).message)
         : '재오픈에 실패했습니다. 다시 시도해주세요.';
+      alert(msg);
+    }
+  };
+
+  // 안건 등록 취소 (회의 예정 → 처리중, rollback API 사용)
+  const handleCancelMeetingClick = () => {
+    if (issue && issue.status === IssueStatus.MEETING) {
+      setShowCancelMeetingModal(true);
+    }
+  };
+
+  const handleCancelMeetingConfirm = async () => {
+    if (!issue) return;
+    try {
+      await issuesApi.rollback(issue.id);
+      updateIssueStatus(issue.id, IssueStatus.IN_PROGRESS);
+      invalidateOnStatusChange(queryClient, issue.id);
+      setShowCancelMeetingModal(false);
+    } catch (err: unknown) {
+      const axiosErr = err as { response?: { data?: unknown } };
+      const msg = axiosErr.response?.data && typeof axiosErr.response.data === 'object' && 'message' in axiosErr.response.data
+        ? String((axiosErr.response.data as { message?: string }).message)
+        : '안건 등록 취소에 실패했습니다. 다시 시도해주세요.';
       alert(msg);
     }
   };
@@ -1205,6 +1229,25 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                           </button>
                         </motion.div>
                       )}
+
+                      {issue.status === IssueStatus.MEETING && user && canMoveToMeeting() && (
+                        <motion.div
+                          key="cancel-meeting-button"
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -10 }}
+                          transition={{ duration: 0.3 }}
+                          className="flex justify-center"
+                        >
+                          <button
+                            onClick={handleCancelMeetingClick}
+                            className="flex items-center gap-2 px-6 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors"
+                          >
+                            <RotateCcw className="w-4 h-4" />
+                            안건 등록 취소
+                          </button>
+                        </motion.div>
+                      )}
                     </AnimatePresence>
                   </div>
 
@@ -1457,6 +1500,41 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
             >
               <RotateCcw className="w-4 h-4" />
               되돌리기
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 안건 등록 취소 확인 모달 */}
+      <Dialog open={showCancelMeetingModal} onOpenChange={setShowCancelMeetingModal}>
+        <DialogContent className="sm:max-w-[500px] z-[10002]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-orange-600">
+              <RotateCcw className="w-5 h-5" />
+              안건 등록 취소
+            </DialogTitle>
+            <DialogDescription>
+              회의 안건 등록을 취소하시겠습니까? 이슈가 처리중 상태로 되돌아갑니다.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4">
+            <p className="text-sm text-gray-700">
+              이슈이 회의 안건 목록에서 제외되고, 처리중 상태로 변경됩니다.
+            </p>
+          </div>
+          <DialogFooter>
+            <button
+              onClick={() => setShowCancelMeetingModal(false)}
+              className="px-4 py-2 text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors font-medium"
+            >
+              취소
+            </button>
+            <button
+              onClick={handleCancelMeetingConfirm}
+              className="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors font-medium flex items-center gap-2"
+            >
+              <RotateCcw className="w-4 h-4" />
+              안건 등록 취소
             </button>
           </DialogFooter>
         </DialogContent>
