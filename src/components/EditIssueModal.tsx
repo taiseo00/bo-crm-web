@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useApp } from '../context/AppContext';
-import { issuesApi, parseArray } from '../api';
+import { issuesApi, filesApi, parseArray } from '../api';
 import { invalidateOnStatusChange } from '../query/invalidateDashboard';
 import type { Issue } from '../types';
 import { Priority, Rank } from '../types';
-import { Save, X, Upload, Link as LinkIcon, Paperclip, File } from 'lucide-react';
+import { Save, X, Upload, Link as LinkIcon, Paperclip, File, Download, Trash2 } from 'lucide-react';
 import { AssigneeAssignment } from './AssigneeAssignment';
 import RelatedIssuesModal from './RelatedIssuesModal';
 import {
@@ -54,6 +54,8 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
   const [isAssigneeModalOpen, setIsAssigneeModalOpen] = useState(false);
   const [isRelatedIssuesModalOpen, setIsRelatedIssuesModalOpen] = useState(false);
   const [categories, setCategories] = useState<Array<{ code: number; name: string }>>([]);
+  const [deletedFileIds, setDeletedFileIds] = useState<Set<string>>(new Set());
+  const [fileToDelete, setFileToDelete] = useState<{ id: string; name: string } | null>(null);
 
   // 모달이 열릴 때 API에서 카테고리 조회
   useEffect(() => {
@@ -94,6 +96,8 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
     if (!isOpen) {
       setAttachments([]);
       setErrors({});
+      setDeletedFileIds(new Set());
+      setFileToDelete(null);
       setIsAssigneeModalOpen(false);
       setIsRelatedIssuesModalOpen(false);
     }
@@ -175,7 +179,20 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
     }
   };
 
+  const handleConfirmDeleteFile = async () => {
+    if (!fileToDelete) return;
+    try {
+      await filesApi.deleteFile(fileToDelete.id);
+      setDeletedFileIds((prev) => new Set(prev).add(fileToDelete.id));
+      await queryClient.invalidateQueries({ queryKey: ['issue', 'detail', issueId] });
+      setFileToDelete(null);
+    } catch {
+      alert('파일 삭제에 실패했습니다.');
+    }
+  };
+
   return (
+    <>
     <Dialog open={isOpen} onOpenChange={handleCancel}>
       <DialogContent className="max-w-[95vw] md:max-w-5xl max-h-[95vh] md:max-h-[90vh] overflow-y-auto z-[10005] mx-2 md:mx-auto">
         <VisuallyHidden>
@@ -236,6 +253,51 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
                 <Paperclip className="w-4 h-4 inline mr-2" />
                 첨부 파일
               </label>
+              {/* 기존 첨부파일 (issue.attachments) */}
+              {issue.attachments && issue.attachments.filter((a) => !deletedFileIds.has(a.id)).length > 0 && (
+                <div className="mb-4 space-y-2">
+                  <p className="text-xs text-gray-500">첨부된 파일</p>
+                  {issue.attachments
+                    .filter((a) => !deletedFileIds.has(a.id))
+                    .map((att) => (
+                        <div key={att.id} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg border border-gray-200">
+                          <div className="flex items-center gap-2 flex-1 min-w-0">
+                            <File className="w-4 h-4 text-gray-500 flex-shrink-0" />
+                            <span className="text-sm text-gray-800 truncate">{att.name}</span>
+                            {att.size != null && att.size > 0 && (
+                              <span className="text-xs text-gray-500 flex-shrink-0">
+                                ({(att.size / 1024 / 1024).toFixed(2)} MB)
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1 flex-shrink-0">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await filesApi.downloadFile(att.id, att.name);
+                                } catch {
+                                  alert('파일 다운로드에 실패했습니다.');
+                                }
+                              }}
+                              className="p-1.5 text-water-blue-600 hover:bg-water-blue-50 rounded transition-colors"
+                              title="다운로드"
+                            >
+                              <Download className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setFileToDelete({ id: att.id, name: att.name })}
+                              className="p-1.5 text-red-600 hover:bg-red-50 rounded transition-colors"
+                              title="삭제"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                    ))}
+                </div>
+              )}
               <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-water-blue-500 transition-colors">
                 <input
                   type="file"
@@ -253,11 +315,11 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
                   className="cursor-pointer block"
                 >
                   <Upload className="w-10 h-10 text-gray-400 mx-auto mb-2" />
-                  <p className="text-sm text-gray-600 mb-1">파일을 드래그하거나 클릭하여 업로드하세요</p>
+                  <p className="text-sm text-gray-600 mb-1">새 파일 추가 (드래그 또는 클릭)</p>
                   <p className="text-xs text-gray-400">모든 파일 형식 지원 (최대 10MB)</p>
                 </label>
 
-                {/* 업로드된 파일 목록 */}
+                {/* 새로 추가할 파일 목록 */}
                 {attachments.length > 0 && (
                   <div className="mt-4 space-y-2">
                     {attachments.map((file, idx) => (
@@ -469,6 +531,39 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
         </div>
       </DialogContent>
     </Dialog>
+
+    {/* 첨부파일 삭제 확인 모달 */}
+    <Dialog open={!!fileToDelete} onOpenChange={(open) => !open && setFileToDelete(null)}>
+      <DialogContent className="sm:max-w-[425px] z-[10010]">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-red-600">
+            <Trash2 className="w-5 h-5" />
+            첨부파일 삭제
+          </DialogTitle>
+          <DialogDescription>
+            첨부파일을 삭제하면 즉시 삭제됩니다. 계속하시겠습니까?
+            {fileToDelete && (
+              <span className="block mt-2 font-medium text-gray-800">{fileToDelete.name}</span>
+            )}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter className="gap-2 sm:gap-0">
+          <button
+            onClick={() => setFileToDelete(null)}
+            className="px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors text-sm font-medium"
+          >
+            취소
+          </button>
+          <button
+            onClick={handleConfirmDeleteFile}
+            className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm font-medium"
+          >
+            삭제
+          </button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+    </>
   );
 };
 
