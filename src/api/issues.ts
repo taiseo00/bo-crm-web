@@ -25,9 +25,22 @@ export const issuesApi = {
       return res;
     }),
 
-  /** I003_IFD_002 - 이슈 수정 */
-  update: (issueSid: number | string, data: { title?: string; description?: string; category?: number; priority?: number; relatedIssueIds?: string[] }) =>
-    apiClient.put(`issues/update/${issueSid}`, data),
+  /** I003_IFD_002 - 이슈 수정 (multipart/form-data)
+   * request: { title?, description?, category?, priority?, relatedIssueIds? }
+   * files: 첨부 파일 (선택)
+   */
+  update: (
+    issueSid: number | string,
+    data: { title?: string; description?: string; category?: number; priority?: number; relatedIssueIds?: string[] },
+    files?: File[]
+  ) => {
+    const formData = new FormData();
+    const requestBlob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+    formData.append('request', requestBlob, 'request.json');
+    const validFiles = files?.filter((f) => f && f.size > 0) ?? [];
+    validFiles.forEach((file) => formData.append('files', file, file.name));
+    return apiClient.put(`issues/${issueSid}`, formData);
+  },
 
   /** I003_IFD_003 - 회의 안건 등록 (첨언 선택) */
   setMeeting: (issueSid: number | string, data?: { advice?: string }) =>

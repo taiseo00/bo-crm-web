@@ -190,13 +190,23 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
     const categoryNum = formData.category ? Number(formData.category) : (categories[0]?.code ?? 0);
 
     try {
-      await issuesApi.update(issueId, {
-        title: formData.title,
-        description: formData.description,
-        category: categoryNum,
-        priority: priorityToCode(formData.priority),
-        relatedIssueIds: selectedRelatedIssues.length > 0 ? selectedRelatedIssues : undefined,
-      });
+      await issuesApi.update(
+        issueId,
+        {
+          title: formData.title,
+          description: formData.description,
+          category: categoryNum,
+          priority: priorityToCode(formData.priority),
+          relatedIssueIds: selectedRelatedIssues.length > 0 ? selectedRelatedIssues : undefined,
+        },
+        attachments.length > 0 ? attachments : undefined
+      );
+      // 수정 완료 후 삭제 예정 파일 실제 삭제
+      if (deletedFileIds.size > 0) {
+        await Promise.allSettled(
+          Array.from(deletedFileIds).map((fileId) => filesApi.deleteFile(fileId))
+        );
+      }
       const categoryName = categories.find(c => String(c.code) === formData.category)?.name ?? formData.category;
       updateIssue(issueId, {
         title: formData.title,
@@ -230,16 +240,10 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
     }
   };
 
-  const handleConfirmDeleteFile = async () => {
+  const handleConfirmDeleteFile = () => {
     if (!fileToDelete) return;
-    try {
-      await filesApi.deleteFile(fileToDelete.id);
-      setDeletedFileIds((prev) => new Set(prev).add(fileToDelete.id));
-      await queryClient.invalidateQueries({ queryKey: ['issue', 'detail', issueId] });
-      setFileToDelete(null);
-    } catch {
-      alert('파일 삭제에 실패했습니다.');
-    }
+    setDeletedFileIds((prev) => new Set(prev).add(fileToDelete.id));
+    setFileToDelete(null);
   };
 
   return (
@@ -305,13 +309,18 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
                 첨부 파일
               </label>
               {/* 기존 첨부파일 (issue.attachments) */}
-              {issue.attachments && issue.attachments.filter((a) => !deletedFileIds.has(a.id)).length > 0 && (
+              {issue.attachments && issue.attachments.length > 0 && (
                 <div className="mb-4 space-y-2">
                   <p className="text-xs text-gray-500">첨부된 파일</p>
-                  {issue.attachments
-                    .filter((a) => !deletedFileIds.has(a.id))
-                    .map((att) => (
-                        <div key={att.id} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg border border-gray-200">
+                  {issue.attachments.map((att) => (
+                        <div
+                          key={att.id}
+                          className={`flex items-center justify-between p-2 rounded-lg border ${
+                            deletedFileIds.has(att.id)
+                              ? 'bg-red-50 border-red-300'
+                              : 'bg-gray-50 border-gray-200'
+                          }`}
+                        >
                           <div className="flex items-center gap-2 flex-1 min-w-0">
                             <File className="w-4 h-4 text-gray-500 flex-shrink-0" />
                             <span className="text-sm text-gray-800 truncate">{att.name}</span>
@@ -591,7 +600,8 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
             첨부파일 삭제
           </DialogTitle>
           <DialogDescription>
-            첨부파일을 삭제하면 즉시 삭제됩니다. 계속하시겠습니까?
+            첨부 파일을 삭제 목록에 추가합니다.
+            <p>수정 완료 시 영구적으로 삭제됩니다. 계속하시겠습니까?</p>
             {fileToDelete && (
               <span className="block mt-2 font-medium text-gray-800">{fileToDelete.name}</span>
             )}
@@ -608,7 +618,7 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
             onClick={handleConfirmDeleteFile}
             className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm font-medium"
           >
-            삭제
+            삭제 목록에 추가
           </button>
         </DialogFooter>
       </DialogContent>
