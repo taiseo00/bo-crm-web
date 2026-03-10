@@ -434,13 +434,16 @@ const Dashboard: React.FC = () => {
           )}
 
           {/* 중앙: 최근 이슈 (긴급 이슈 포함) */}
-          <div 
-            className="lg:col-span-1 bg-white rounded-xl shadow-sm border border-gray-100 cursor-pointer hover:shadow-md transition-shadow"
-            onClick={() => navigate('/issues')}
-          >
+          <div className="lg:col-span-1 bg-white rounded-xl shadow-sm border border-gray-100">
             <div className="p-4 border-b border-gray-100 flex items-center justify-between">
               <h3 className="text-lg font-semibold text-gray-800">최근 이슈</h3>
-              <span className="text-xs text-gray-500 hover:text-water-blue-600 transition-colors">전체 보기 →</span>
+              <button
+                type="button"
+                onClick={() => navigate('/issues')}
+                className="text-xs text-gray-500 hover:text-water-blue-600 transition-colors"
+              >
+                전체 보기 →
+              </button>
             </div>
             <div className="p-4">
               <div className="space-y-3">
