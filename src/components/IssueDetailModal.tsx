@@ -443,20 +443,12 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
       invalidateOnStatusChange(queryClient, issue.id);
       setShowMeetingModal(false);
       setMeetingNote('');
-      onClose();
-    } catch {
-      addMeetingAgenda({
-        issueId: issue.id,
-        issueTitle: issue.title,
-        status: 'pending',
-        meetingDate: new Date(),
-        notes: meetingNote.trim() || undefined
-      });
-      updateIssueStatus(issue.id, IssueStatus.MEETING);
-      invalidateOnStatusChange(queryClient, issue.id);
-      setShowMeetingModal(false);
-      setMeetingNote('');
-      onClose();
+    } catch (err: unknown) {
+      const axiosErr = err as { response?: { data?: unknown } };
+      const msg = axiosErr.response?.data && typeof axiosErr.response.data === 'object' && 'message' in axiosErr.response.data
+        ? String((axiosErr.response.data as { message?: string }).message)
+        : '회의 안건 등록에 실패했습니다. 다시 시도해주세요.';
+      alert(msg);
     } finally {
       setIsMeetingSubmitting(false);
     }
