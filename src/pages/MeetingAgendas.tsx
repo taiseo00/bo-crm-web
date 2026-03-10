@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApp } from '../context/AppContext';
-import { meetingsApi, issuesApi, parseArray } from '../api';
+import { meetingsApi, issuesApi, filesApi, parseArray } from '../api';
 import { invalidateOnStatusChange } from '../query/invalidateDashboard';
 import { useUserNames } from '../hooks/useUserNames';
 import { Priority, IssueStatus, RankLevel, StatusCode } from '../types';
@@ -142,9 +142,7 @@ const DetailView: React.FC<{
           <h3 className="text-xs md:text-sm font-semibold text-gray-700 mb-2">첨부 파일</h3>
           <div className="bg-white rounded-lg p-3 md:p-4 border border-gray-200">
             <div className="space-y-2">
-              {ticket.attachments.map((attachment: { id: string; name: string; size?: number }) => {
-                const downloadUrl = `/api/files/download/${attachment.id}`;
-                return (
+              {ticket.attachments.map((attachment: { id: string; name: string; size?: number }) => (
                   <div key={attachment.id} className="flex items-center justify-between gap-2 p-2 bg-gray-50 hover:bg-gray-100 rounded-lg border border-gray-200">
                     <div className="flex items-center gap-2 flex-1 min-w-0">
                       <File className="w-3.5 h-3.5 md:w-4 md:h-4 text-gray-400 flex-shrink-0" />
@@ -159,18 +157,7 @@ const DetailView: React.FC<{
                       type="button"
                       onClick={async () => {
                         try {
-                          const token = localStorage.getItem('token');
-                          const headers: HeadersInit = {};
-                          if (token) headers.Authorization = `Bearer ${token}`;
-                          const res = await fetch(downloadUrl, { credentials: 'include', headers });
-                          if (!res.ok) throw new Error(`다운로드 실패 (${res.status})`);
-                          const blob = await res.blob();
-                          const url = URL.createObjectURL(blob);
-                          const a = document.createElement('a');
-                          a.href = url;
-                          a.download = attachment.name;
-                          a.click();
-                          URL.revokeObjectURL(url);
+                          await filesApi.downloadFile(attachment.id, attachment.name);
                         } catch {
                           alert('파일 다운로드에 실패했습니다.');
                         }
@@ -181,8 +168,7 @@ const DetailView: React.FC<{
                       <Download className="w-3.5 h-3.5 md:w-4 md:h-4" />
                     </button>
                   </div>
-                );
-              })}
+              ))}
             </div>
           </div>
         </div>

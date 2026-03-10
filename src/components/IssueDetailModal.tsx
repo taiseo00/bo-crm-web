@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApp } from '../context/AppContext';
-import { completeApi, issuesApi, parseArray, parseObject } from '../api';
+import { completeApi, issuesApi, filesApi, parseArray, parseObject } from '../api';
 import { invalidateOnStatusChange } from '../query/invalidateDashboard';
 import { useUserNames } from '../hooks/useUserNames';
 import EditIssueModal from './EditIssueModal';
@@ -882,8 +882,6 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                           return 'text-gray-500';
                         };
 
-                        const downloadUrl = `/api/files/download/${attachment.id}`;
-
                         return (
                           <div
                             key={attachment.id}
@@ -900,18 +898,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                             <button
                               onClick={async () => {
                                 try {
-                                  const token = localStorage.getItem('token');
-                                  const headers: HeadersInit = {};
-                                  if (token) headers.Authorization = `Bearer ${token}`;
-                                  const res = await fetch(downloadUrl, { credentials: 'include', headers });
-                                  if (!res.ok) throw new Error(`다운로드 실패 (${res.status})`);
-                                  const blob = await res.blob();
-                                  const url = URL.createObjectURL(blob);
-                                  const a = document.createElement('a');
-                                  a.href = url;
-                                  a.download = attachment.name;
-                                  a.click();
-                                  URL.revokeObjectURL(url);
+                                  await filesApi.downloadFile(attachment.id, attachment.name);
                                 } catch {
                                   alert('파일 다운로드에 실패했습니다.');
                                 }

@@ -5,7 +5,7 @@ import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import type { Issue, Opinion } from '../types';
 import { useApp } from '../context/AppContext';
-import { issuesApi } from '../api';
+import { issuesApi, filesApi } from '../api';
 import {
   Dialog,
   DialogContent,
@@ -212,9 +212,7 @@ const IssueComments: React.FC<IssueCommentsProps> = ({ issue, user, initialComme
                 {/* 첨부 파일 표시 - 다운로드: GET /api/files/download/{fileSid} */}
                 {comment.attachments && comment.attachments.length > 0 && (
                   <div className="mt-2 space-y-1">
-                    {comment.attachments.map((attachment) => {
-                      const downloadUrl = `/api/files/download/${attachment.id}`;
-                      return (
+                    {comment.attachments.map((attachment) => (
                         <div key={attachment.id} className="flex items-center gap-2 text-xs text-gray-600">
                           <File className="w-3 h-3 flex-shrink-0" />
                           <span className="truncate">{attachment.name}</span>
@@ -227,18 +225,7 @@ const IssueComments: React.FC<IssueCommentsProps> = ({ issue, user, initialComme
                             type="button"
                             onClick={async () => {
                               try {
-                                const token = localStorage.getItem('token');
-                                const headers: HeadersInit = {};
-                                if (token) headers.Authorization = `Bearer ${token}`;
-                                const res = await fetch(downloadUrl, { credentials: 'include', headers });
-                                if (!res.ok) throw new Error(`다운로드 실패 (${res.status})`);
-                                const blob = await res.blob();
-                                const url = URL.createObjectURL(blob);
-                                const a = document.createElement('a');
-                                a.href = url;
-                                a.download = attachment.name;
-                                a.click();
-                                URL.revokeObjectURL(url);
+                                await filesApi.downloadFile(attachment.id, attachment.name);
                               } catch {
                                 alert('파일 다운로드에 실패했습니다.');
                               }
@@ -249,8 +236,7 @@ const IssueComments: React.FC<IssueCommentsProps> = ({ issue, user, initialComme
                             <Download className="w-3 h-3" />
                           </button>
                         </div>
-                      );
-                    })}
+                    ))}
                   </div>
                 )}
               </div>

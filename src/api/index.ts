@@ -6,6 +6,7 @@
 export { apiClient, gatewayClient } from './client';
 export { dashboardApi } from './dashboard';
 export { issuesApi } from './issues';
+export { filesApi } from './files';
 export { meetingsApi } from './meetings';
 export { completeApi } from './complete';
 export { gatewayApi } from './gateway';
