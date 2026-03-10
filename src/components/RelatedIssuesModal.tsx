@@ -1,17 +1,24 @@
-import React, { useState } from 'react';
-import { Search, X, Link as LinkIcon, Eye, Check } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Search, X, Link as LinkIcon, Eye, Check, Loader2 } from 'lucide-react';
 import type { Issue, IssueStatus, User } from '../types';
-import { getIssueStatusLabel } from '../types';
+import { getIssueStatusLabel, statusCodeToStatus, type Priority } from '../types';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from './ui/dialog';
 import IssueDetailModal from './IssueDetailModal';
 import { motion, AnimatePresence } from 'framer-motion';
+import { issuesApi, parseArray } from '../api';
+import { useUserNames } from '../hooks/useUserNames';
+
+const priorityCodeToPriority = (code: number): Priority => {
+  const map: Record<number, Priority> = { 0: 'LOW', 1: 'MEDIUM', 2: 'HIGH', 3: 'URGENT' };
+  return (map[code] ?? 'MEDIUM') as Priority;
+};
 
 interface RelatedIssuesModalProps {
   isOpen: boolean;
   onClose: () => void;
   selectedIssues: string[];
   onSelectionChange: (issueIds: string[]) => void;
-  allIssues: Issue[];
   currentUser: User | null;
   excludeIssueId?: string; // 현재 편집 중인 이슈 ID (자기 자신 제외)
 }
@@ -21,13 +28,52 @@ const RelatedIssuesModal: React.FC<RelatedIssuesModalProps> = ({
   onClose,
   selectedIssues,
   onSelectionChange,
-  allIssues,
   currentUser,
   excludeIssueId
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [previewIssueId, setPreviewIssueId] = useState<string | null>(null);
   const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
+
+  // API: 이슈 목록 조회 (이슈 목록 페이지와 동일)
+  const { data: listData, isLoading: isLoadingIssues } = useQuery({
+    queryKey: ['issues', 'list', 'related'],
+    queryFn: async () => {
+      const res = await issuesApi.getList();
+      return parseArray<{ issueSid: number; title: string; shortDescription?: string; statusCode: number | string; priority: number; userId: string; referenceIds?: string[]; createdAt: string; reopen?: boolean }>(res.data);
+    },
+    enabled: isOpen && !!currentUser,
+  });
+
+  const userIds = useMemo(() => {
+    const ids = new Set<string>();
+    listData?.forEach((r) => {
+      r.userId && ids.add(r.userId);
+      r.referenceIds?.forEach((id) => id && ids.add(id));
+    });
+    return Array.from(ids);
+  }, [listData]);
+
+  const { getUserName } = useUserNames(userIds);
+
+  const allIssues = useMemo(() => {
+    if (!listData?.length) return [];
+    return listData.map((r) => ({
+      id: String(r.issueSid),
+      title: r.title,
+      description: r.shortDescription ?? '',
+      status: statusCodeToStatus(r.statusCode),
+      priority: priorityCodeToPriority(r.priority),
+      reporterId: r.userId,
+      reporterName: getUserName(r.userId) || r.userId,
+      cc: (r.referenceIds ?? []).map((id) => ({ id, name: getUserName(id) || id })),
+      readLevel: 'SAWON' as const,
+      createdAt: new Date(r.createdAt),
+      updatedAt: new Date(r.createdAt),
+      reopened: !!r.reopen,
+      category: '',
+    })) as Issue[];
+  }, [listData, getUserName]);
 
   // 권한 체크: super_admin은 모든 이슈 조회 가능, 그 외는 본인이 확인 가능한 이슈만
   const canViewIssue = (issue: Issue) => {
@@ -52,7 +98,7 @@ const RelatedIssuesModal: React.FC<RelatedIssuesModalProps> = ({
     const searchLower = searchTerm.toLowerCase();
     return (
       issue.title.toLowerCase().includes(searchLower) ||
-      issue.description.toLowerCase().includes(searchLower) ||
+      (issue.description ?? '').toLowerCase().includes(searchLower) ||
       issue.id.toLowerCase().includes(searchLower)
     );
   });
@@ -180,9 +226,13 @@ const RelatedIssuesModal: React.FC<RelatedIssuesModalProps> = ({
             )}
 
             {/* 검색 결과 또는 전체 이슈 목록 */}
-            <div className="flex-1 overflow-y-auto border-2 border-gray-200 rounded-lg">
+            <div className="flex-1 overflow-y-auto border-2 border-gray-200 rounded-lg min-h-[200px]">
               <AnimatePresence mode="wait">
-                {searchTerm ? (
+                {isLoadingIssues ? (
+                  <div className="flex items-center justify-center py-12">
+                    <Loader2 className="w-8 h-8 animate-spin text-water-blue-600" />
+                  </div>
+                ) : searchTerm ? (
                   filteredIssues.length > 0 ? (
                     <motion.div
                       key="search-results"

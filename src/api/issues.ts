@@ -26,7 +26,7 @@ export const issuesApi = {
     }),
 
   /** I003_IFD_002 - 이슈 수정 */
-  update: (issueSid: number | string, data: { title?: string; description?: string; category?: number; priority?: number }) =>
+  update: (issueSid: number | string, data: { title?: string; description?: string; category?: number; priority?: number; relatedIssueIds?: string[] }) =>
     apiClient.put(`issues/update/${issueSid}`, data),
 
   /** I003_IFD_003 - 회의 안건 등록 (첨언 선택) */
@@ -62,7 +62,7 @@ export const issuesApi = {
     apiClient.patch(`issues/${issueSid}/complete`, data ?? {}),
 
   /** I003_IFD_010 - 이슈 등록 (multipart/form-data)
-   * request: { title, content, category, priority, referenceIds? }
+   * request: { title, content, category, priority, referenceIds?, relatedIssueIds? }
    * files: 첨부 파일 (선택, 파일당 최대 10MB)
    * 응답: { sid, message }
    */
@@ -73,6 +73,7 @@ export const issuesApi = {
       category: number;
       priority: number;
       referenceIds?: string[];
+      relatedIssueIds?: string[];
     },
     files?: File[]
   ) => {

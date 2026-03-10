@@ -171,7 +171,8 @@ export interface Issue {
   internalizedDate?: Date; // 내재화 완료일
   reopened?: boolean;      // 재오픈 여부 (재오픈된 이슈는 true)
   category: string;
-  relatedIssues?: string[]; // 연관된 이슈 ID 목록
+  /** 연관된 이슈 - API: { issueSid, title, description }[] | 기존: string[] (ID 목록) */
+  relatedIssues?: string[] | Array<{ id: string; title: string; description?: string }>;
   attachments?: Array<{ // 첨부 파일
     id: string;
     name: string;

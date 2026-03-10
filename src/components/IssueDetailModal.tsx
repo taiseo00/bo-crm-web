@@ -147,6 +147,23 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
     });
   }, [apiDetailRaw?.comments, getUserName]);
 
+  /** API 응답의 연관 이슈를 { id, title, description }[] 형식으로 정규화
+   * API: [{ issueSid, title, description }] | 기존: string[] (ID 목록) */
+  const normalizeRelatedIssues = (raw: unknown): Array<{ id: string; title: string; description?: string }> => {
+    if (!Array.isArray(raw) || raw.length === 0) return [];
+    const result: Array<{ id: string; title: string; description?: string }> = [];
+    for (const item of raw) {
+      if (item != null && typeof item === 'object' && 'issueSid' in item) {
+        const o = item as { issueSid: number; title?: string; description?: string };
+        const id = String(o.issueSid);
+        if (id) result.push({ id, title: String(o.title ?? ''), description: o.description });
+      } else if (typeof item === 'string' && item) {
+        result.push({ id: item, title: item });
+      }
+    }
+    return result;
+  };
+
   /** API 응답의 첨부파일을 { id, name, url? } 형식으로 정규화 (files: fileSid, originName, fileUrl) */
   const normalizeAttachments = (raw: Record<string, unknown>): Array<{ id: string; name: string; url?: string }> => {
     const arr = (raw.attachments ?? raw.files ?? raw.fileList ?? []) as unknown[];
@@ -178,7 +195,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
       createdAt: new Date(apiDetailRaw.createdAt),
       updatedAt: new Date(apiDetailRaw.updatedAt ?? apiDetailRaw.createdAt),
       category: String(apiDetailRaw.category ?? ''),
-      relatedIssues: (raw.relatedIssues as string[] | undefined) ?? [],
+      relatedIssues: normalizeRelatedIssues(raw.relatedIssues),
       attachments: normalizeAttachments(raw),
       reopened: (raw.reopened as boolean | undefined) ?? false,
       resolvedDate: raw.resolvedDate ? new Date(raw.resolvedDate as string) : undefined,
@@ -956,36 +973,33 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                           className="related-issues-swiper"
                           onSlideChange={(swiper) => setRelatedIssuesSlideIndex(swiper.activeIndex)}
                         >
-                          {issue.relatedIssues.map(relatedIssueId => {
-                            const relatedIssue = issues.find(i => i.id === relatedIssueId);
-                            if (!relatedIssue) return null;
+                          {issue.relatedIssues.map((rel) => {
+                            const item = typeof rel === 'string' ? { id: rel, title: rel, description: '' } : rel;
+                            const fullIssue = issues.find(i => i.id === item.id);
                             return (
-                              <SwiperSlide key={relatedIssueId}>
+                              <SwiperSlide key={item.id}>
                                 <div
                                   onClick={() => {
-                                    // 현재 이슈를 스택에 추가하고 새 이슈로 변경
-                                    if (currentIssueId) {
-                                      setModalStack(prev => [...prev, currentIssueId]);
-                                    }
-                                    setCurrentIssueId(relatedIssueId);
+                                    if (currentIssueId) setModalStack(prev => [...prev, currentIssueId]);
+                                    setCurrentIssueId(item.id);
                                   }}
                                   className="flex items-center space-x-3 p-3 bg-gray-50 hover:bg-gray-100 rounded-lg cursor-pointer transition-colors border border-gray-200"
                                 >
                                   <LinkIcon className="w-4 h-4 text-water-blue-600 flex-shrink-0" />
                                   <div className="flex-1 min-w-0">
-                                    <p className="text-sm font-medium text-gray-800 truncate">{relatedIssue.title}</p>
-                                    <p className="text-xs text-gray-500">ID: {relatedIssue.id}</p>
+                                    <p className="text-sm font-medium text-gray-800 truncate">{item.title || fullIssue?.title || item.id}</p>
+                                    <p className="text-xs text-gray-500">ID: {item.id}</p>
                                   </div>
-                                  <div className="flex items-center space-x-2">
+                                  {fullIssue && (
                                     <span className={`px-2 py-1 text-xs font-medium rounded ${
-                                      relatedIssue.status === IssueStatus.PENDING ? 'bg-yellow-100 text-yellow-800' :
-                                      relatedIssue.status === IssueStatus.IN_PROGRESS ? 'bg-blue-100 text-blue-800' :
-                                      relatedIssue.status === IssueStatus.MEETING ? 'bg-purple-100 text-purple-800' :
+                                      fullIssue.status === IssueStatus.PENDING ? 'bg-yellow-100 text-yellow-800' :
+                                      fullIssue.status === IssueStatus.IN_PROGRESS ? 'bg-blue-100 text-blue-800' :
+                                      fullIssue.status === IssueStatus.MEETING ? 'bg-purple-100 text-purple-800' :
                                       'bg-green-100 text-green-800'
                                     }`}>
-                                      {getStatusText(relatedIssue.status)}
+                                      {getStatusText(fullIssue.status)}
                                     </span>
-                                  </div>
+                                  )}
                                 </div>
                               </SwiperSlide>
                             );
@@ -1015,36 +1029,33 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                       </>
                     ) : (
                       <div className="space-y-2">
-                        {issue.relatedIssues.map(relatedIssueId => {
-                          const relatedIssue = issues.find(i => i.id === relatedIssueId);
-                          if (!relatedIssue) return null;
+                        {issue.relatedIssues.map((rel) => {
+                          const item = typeof rel === 'string' ? { id: rel, title: rel, description: '' } : rel;
+                          const fullIssue = issues.find(i => i.id === item.id);
                           return (
                             <div
-                              key={relatedIssueId}
+                              key={item.id}
                               onClick={() => {
-                                // 현재 이슈를 스택에 추가하고 새 이슈로 변경
-                                if (currentIssueId) {
-                                  setModalStack(prev => [...prev, currentIssueId]);
-                                }
-                                setCurrentIssueId(relatedIssueId);
+                                if (currentIssueId) setModalStack(prev => [...prev, currentIssueId]);
+                                setCurrentIssueId(item.id);
                               }}
                               className="flex items-center space-x-3 p-3 bg-gray-50 hover:bg-gray-100 rounded-lg cursor-pointer transition-colors border border-gray-200"
                             >
                               <LinkIcon className="w-4 h-4 text-water-blue-600 flex-shrink-0" />
                               <div className="flex-1 min-w-0">
-                                <p className="text-sm font-medium text-gray-800 truncate">{relatedIssue.title}</p>
-                                <p className="text-xs text-gray-500">ID: {relatedIssue.id}</p>
+                                <p className="text-sm font-medium text-gray-800 truncate">{item.title || fullIssue?.title || item.id}</p>
+                                <p className="text-xs text-gray-500">ID: {item.id}</p>
                               </div>
-                              <div className="flex items-center space-x-2">
+                              {fullIssue && (
                                 <span className={`px-2 py-1 text-xs font-medium rounded ${
-                                  relatedIssue.status === IssueStatus.PENDING ? 'bg-yellow-100 text-yellow-800' :
-                                  relatedIssue.status === IssueStatus.IN_PROGRESS ? 'bg-blue-100 text-blue-800' :
-                                  relatedIssue.status === IssueStatus.MEETING ? 'bg-purple-100 text-purple-800' :
+                                  fullIssue.status === IssueStatus.PENDING ? 'bg-yellow-100 text-yellow-800' :
+                                  fullIssue.status === IssueStatus.IN_PROGRESS ? 'bg-blue-100 text-blue-800' :
+                                  fullIssue.status === IssueStatus.MEETING ? 'bg-purple-100 text-purple-800' :
                                   'bg-green-100 text-green-800'
                                 }`}>
-                                  {getStatusText(relatedIssue.status)}
+                                  {getStatusText(fullIssue.status)}
                                 </span>
-                              </div>
+                              )}
                             </div>
                           );
                         })}

@@ -180,12 +180,12 @@ const DetailView: React.FC<{
           <h3 className="text-xs md:text-sm font-semibold text-gray-700 mb-2">연관 이슈</h3>
           <div className="bg-white rounded-lg p-3 md:p-4 border border-gray-200">
             <div className="space-y-1.5 md:space-y-2">
-              {ticket.relatedIssues.map((relatedIssueId: string) => {
-                // 실제로는 issues 배열에서 찾아야 하지만, 여기서는 ID만 표시
+              {ticket.relatedIssues.map((rel: { id: string; title?: string } | string) => {
+                const item = typeof rel === 'string' ? { id: rel } : rel;
                 return (
-                  <div key={relatedIssueId} className="flex items-center gap-2 text-xs md:text-sm text-gray-700">
+                  <div key={item.id} className="flex items-center gap-2 text-xs md:text-sm text-gray-700">
                     <LinkIcon className="w-3.5 h-3.5 md:w-4 md:h-4 text-gray-400 flex-shrink-0" />
-                    <span className="truncate">이슈 ID: {relatedIssueId}</span>
+                    <span className="truncate">{item.title ? `${item.title} (ID: ${item.id})` : `이슈 ID: ${item.id}`}</span>
                   </div>
                 );
               })}
@@ -439,13 +439,30 @@ const MeetingAgendas: React.FC = () => {
       }));
   };
 
+  /** API 응답의 연관 이슈를 { id, title }[] 형식으로 정규화 (API: [{ issueSid, title }] | string[]) */
+  const normalizeRelatedIssues = (raw: unknown): Array<{ id: string; title?: string }> => {
+    if (!Array.isArray(raw) || raw.length === 0) return [];
+    return raw
+      .map((item) => {
+        if (item != null && typeof item === 'object' && 'issueSid' in item) {
+          const o = item as { issueSid: number; title?: string };
+          const id = String(o.issueSid);
+          return id ? { id, title: o.title } : null;
+        }
+        if (typeof item === 'string' && item) return { id: item, title: undefined };
+        return null;
+      })
+      .filter((x): x is { id: string; title?: string } => x != null);
+  };
+
   // 상세 API 응답(첨부파일, 연관이슈, 카테고리)을 병합한 표시용 티켓
   const displayTicket = useMemo(() => {
     if (!selectedTicket) return null;
     const raw = selectedIssueDetail as Record<string, unknown> | undefined;
     const detailAttachments = raw ? normalizeAttachments(raw) : undefined;
     const attachments = detailAttachments?.length ? detailAttachments : selectedTicket.attachments;
-    const relatedIssues = (raw?.relatedIssues as string[] | undefined) ?? selectedTicket.relatedIssues;
+    const rawRelated = raw?.relatedIssues ?? selectedTicket.relatedIssues;
+    const relatedIssues = Array.isArray(rawRelated) ? normalizeRelatedIssues(rawRelated) : [];
     const category = raw?.category != null ? String(raw.category) : selectedTicket.category;
     return { ...selectedTicket, attachments, relatedIssues, category };
   }, [selectedTicket, selectedIssueDetail]);

@@ -1,12 +1,13 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { flushSync } from 'react-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { useApp } from '../context/AppContext';
 import { issuesApi, parseArray } from '../api';
 import { invalidateOnStatusChange } from '../query/invalidateDashboard';
-import { Priority, Rank } from '../types';
+import { Priority, Rank, statusCodeToStatus, type Issue } from '../types';
+import { useUserNames } from '../hooks/useUserNames';
 
 interface CategoryItem {
   code: number;
@@ -41,8 +42,13 @@ const priorityToCode = (p: Priority): number => {
   return map[p] ?? 1;
 };
 
+const priorityCodeToPriority = (code: number): Priority => {
+  const map: Record<number, Priority> = { 0: Priority.LOW, 1: Priority.MEDIUM, 2: Priority.HIGH, 3: Priority.URGENT };
+  return map[code] ?? Priority.MEDIUM;
+};
+
 const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) => {
-  const { user, addIssue, issues } = useApp();
+  const { user, addIssue } = useApp();
   const queryClient = useQueryClient();
   const isClosingBySubmitRef = useRef(false);
 
@@ -63,6 +69,46 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const filePickerOpenRef = useRef(false);
+
+  // API: 이슈 목록 (선택된 연관 이슈 표시용)
+  const { data: listData } = useQuery({
+    queryKey: ['issues', 'list', 'create-modal'],
+    queryFn: async () => {
+      const res = await issuesApi.getList();
+      return parseArray<{ issueSid: number; title: string; shortDescription?: string; statusCode: number | string; priority: number; userId: string; referenceIds?: string[]; createdAt: string; reopen?: boolean }>(res.data);
+    },
+    enabled: isOpen && !!user,
+  });
+
+  const userIds = useMemo(() => {
+    const ids = new Set<string>();
+    listData?.forEach((r) => {
+      r.userId && ids.add(r.userId);
+      r.referenceIds?.forEach((id) => id && ids.add(id));
+    });
+    return Array.from(ids);
+  }, [listData]);
+
+  const { getUserName } = useUserNames(userIds);
+
+  const issues = useMemo(() => {
+    if (!listData?.length) return [];
+    return listData.map((r) => ({
+      id: String(r.issueSid),
+      title: r.title,
+      description: r.shortDescription ?? '',
+      status: statusCodeToStatus(r.statusCode),
+      priority: priorityCodeToPriority(r.priority),
+      reporterId: r.userId,
+      reporterName: getUserName(r.userId) || r.userId,
+      cc: (r.referenceIds ?? []).map((id) => ({ id, name: getUserName(id) || id })),
+      readLevel: 'SAWON' as const,
+      createdAt: new Date(r.createdAt),
+      updatedAt: new Date(r.createdAt),
+      reopened: !!r.reopen,
+      category: '',
+    })) as Issue[];
+  }, [listData, getUserName]);
 
   // 모달이 열릴 때 API에서 카테고리 조회
   useEffect(() => {
@@ -134,6 +180,7 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
           category: formData.category ? Number(formData.category) : (categories[0]?.code ?? 0),
           priority: priorityToCode(formData.priority),
           referenceIds: selectedCC.length > 0 ? selectedCC.map((c) => c.id) : undefined,
+          relatedIssueIds: selectedRelatedIssues.length > 0 ? selectedRelatedIssues : undefined,
         },
         attachments.length > 0 ? attachments : undefined
       );
@@ -508,7 +555,6 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
               onClose={() => setIsRelatedIssuesModalOpen(false)}
               selectedIssues={selectedRelatedIssues}
               onSelectionChange={setSelectedRelatedIssues}
-              allIssues={issues}
               currentUser={user}
             />
 

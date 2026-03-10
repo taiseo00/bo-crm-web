@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApp } from '../context/AppContext';
 import { issuesApi, filesApi, parseArray } from '../api';
 import { invalidateOnStatusChange } from '../query/invalidateDashboard';
 import type { Issue } from '../types';
-import { Priority, Rank } from '../types';
+import { Priority, Rank, statusCodeToStatus } from '../types';
+import { useUserNames } from '../hooks/useUserNames';
 import { Save, X, Upload, Link as LinkIcon, Paperclip, File, Download, Trash2 } from 'lucide-react';
 import { AssigneeAssignment } from './AssigneeAssignment';
 import RelatedIssuesModal from './RelatedIssuesModal';
@@ -28,8 +29,13 @@ interface EditIssueModalProps {
 }
 
 const priorityToCode = (p: Priority): number => {
-  const map: Record<Priority, number> = { [Priority.LOW]: 0, [Priority.MEDIUM]: 1, [Priority.HIGH]: 2, [Priority.URGENT]: 3 };
+  const map = { [Priority.LOW]: 0, [Priority.MEDIUM]: 1, [Priority.HIGH]: 2, [Priority.URGENT]: 3 } as Record<Priority, number>;
   return map[p] ?? 1;
+};
+
+const priorityCodeToPriority = (code: number): Priority => {
+  const map: Record<number, Priority> = { 0: Priority.LOW, 1: Priority.MEDIUM, 2: Priority.HIGH, 3: Priority.URGENT };
+  return map[code] ?? Priority.MEDIUM;
 };
 
 const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issueProp, isOpen, onClose, onSuccess }) => {
@@ -38,6 +44,46 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
 
   // 부모에서 전달된 issue 우선 사용 (API 상세 조회 이슈), 없으면 context에서 조회
   const issue = issueProp ?? issues.find(i => i.id === issueId);
+
+  // API: 이슈 목록 (선택된 연관 이슈 표시용)
+  const { data: listData } = useQuery({
+    queryKey: ['issues', 'list', 'edit-modal'],
+    queryFn: async () => {
+      const res = await issuesApi.getList();
+      return parseArray<{ issueSid: number; title: string; shortDescription?: string; statusCode: number | string; priority: number; userId: string; referenceIds?: string[]; createdAt: string; reopen?: boolean }>(res.data);
+    },
+    enabled: isOpen && !!user,
+  });
+
+  const userIds = useMemo(() => {
+    const ids = new Set<string>();
+    listData?.forEach((r) => {
+      r.userId && ids.add(r.userId);
+      r.referenceIds?.forEach((id) => id && ids.add(id));
+    });
+    return Array.from(ids);
+  }, [listData]);
+
+  const { getUserName } = useUserNames(userIds);
+
+  const issuesForDisplay = useMemo(() => {
+    if (!listData?.length) return [];
+    return listData.map((r) => ({
+      id: String(r.issueSid),
+      title: r.title,
+      description: r.shortDescription ?? '',
+      status: statusCodeToStatus(r.statusCode),
+      priority: priorityCodeToPriority(r.priority),
+      reporterId: r.userId,
+      reporterName: getUserName(r.userId) || r.userId,
+      cc: (r.referenceIds ?? []).map((id) => ({ id, name: getUserName(id) || id })),
+      readLevel: 'SAWON' as const,
+      createdAt: new Date(r.createdAt),
+      updatedAt: new Date(r.createdAt),
+      reopened: !!r.reopen,
+      category: '',
+    })) as Issue[];
+  }, [listData, getUserName]);
 
   const [formData, setFormData] = useState({
     title: '',
@@ -85,7 +131,11 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
         readLevel: issue.readLevel
       });
       setSelectedCC(issue.cc || []);
-      setSelectedRelatedIssues(issue.relatedIssues || []);
+      setSelectedRelatedIssues(
+        Array.isArray(issue.relatedIssues)
+          ? issue.relatedIssues.map((r) => (typeof r === 'string' ? r : r.id))
+          : []
+      );
       setAttachments([]);
       setErrors({});
     }
@@ -145,6 +195,7 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
         description: formData.description,
         category: categoryNum,
         priority: priorityToCode(formData.priority),
+        relatedIssueIds: selectedRelatedIssues.length > 0 ? selectedRelatedIssues : undefined,
       });
       const categoryName = categories.find(c => String(c.code) === formData.category)?.name ?? formData.category;
       updateIssue(issueId, {
@@ -461,23 +512,23 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
                       선택된 연관 이슈 ({selectedRelatedIssues.length}개)
                     </p>
                     <div className="space-y-2">
-                      {issues
-                        .filter(issue => selectedRelatedIssues.includes(issue.id))
-                        .map(issue => (
+                      {issuesForDisplay
+                        .filter(i => selectedRelatedIssues.includes(i.id))
+                        .map(i => (
                           <div
-                            key={issue.id}
+                            key={i.id}
                             className="flex items-center justify-between p-2 bg-white rounded-lg border border-water-blue-200"
                           >
                             <div className="flex items-center space-x-2 flex-1 min-w-0">
                               <LinkIcon className="w-4 h-4 text-water-blue-600 flex-shrink-0" />
                               <div className="flex-1 min-w-0">
-                                <p className="text-sm font-medium text-gray-800 truncate">{issue.title}</p>
-                                <p className="text-xs text-gray-500">ID: {issue.id}</p>
+                                <p className="text-sm font-medium text-gray-800 truncate">{i.title}</p>
+                                <p className="text-xs text-gray-500">ID: {i.id}</p>
                               </div>
                             </div>
                             <button
                               type="button"
-                              onClick={() => setSelectedRelatedIssues(prev => prev.filter(id => id !== issue.id))}
+                              onClick={() => setSelectedRelatedIssues(prev => prev.filter(id => id !== i.id))}
                               className="ml-2 p-1 hover:bg-red-100 rounded transition-colors"
                             >
                               <X className="w-4 h-4 text-red-600" />
@@ -505,7 +556,6 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
               onClose={() => setIsRelatedIssuesModalOpen(false)}
               selectedIssues={selectedRelatedIssues}
               onSelectionChange={setSelectedRelatedIssues}
-              allIssues={issues}
               currentUser={user}
               excludeIssueId={issueId}
             />
