@@ -70,7 +70,11 @@ const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onMobileClose }
       >
         {/* 로고 + 모바일 닫기 버튼 */}
         <div className="p-6 border-b border-water-blue-800 flex items-center justify-between">
-          <div className="flex items-center space-x-3">
+          <NavLink
+            to="/dashboard"
+            onClick={handleNavClick}
+            className="flex items-center space-x-3 rounded-lg transition-colors hover:opacity-90 active:opacity-80"
+          >
             <div className="w-10 h-10 bg-gradient-to-br from-water-blue-400 to-water-teal-400 rounded-lg flex items-center justify-center">
               <Droplets className="w-6 h-6" />
             </div>
@@ -78,7 +82,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onMobileClose }
               <h1 className="text-lg font-bold">K-SMARTPIA</h1>
               <p className="text-xs text-water-blue-300">ISSUE MANAGEMENT SYSTEM</p>
             </div>
-          </div>
+          </NavLink>
           {onMobileClose && (
             <button
               type="button"
