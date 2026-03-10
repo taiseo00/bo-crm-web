@@ -1,6 +1,6 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { File, Send, Paperclip, Trash2 } from 'lucide-react';
+import { File, Send, Paperclip, Trash2, Download } from 'lucide-react';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import type { Issue, Opinion } from '../types';
@@ -22,12 +22,24 @@ interface IssueCommentsProps {
   isReadOnly?: boolean; // 읽기 전용 모드 (완료된 이슈 등)
 }
 
+const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
+
 const IssueComments: React.FC<IssueCommentsProps> = ({ issue, user, initialComments = [], isReadOnly = false }) => {
   const queryClient = useQueryClient();
   const { addNotification, user: currentUser } = useApp();
   const [pendingComments, setPendingComments] = useState<Opinion[]>([]);
   // API comments + 낙관적 추가 댓글 (추가 후 refetch 완료 전까지)
   const comments = [...initialComments, ...pendingComments];
+  if (import.meta.env.DEV && comments.length > 0) {
+    console.log('[댓글 리스트] comments:', comments);
+  }
+
+  useEffect(() => {
+    if (import.meta.env.DEV && comments.length > 0) {
+      console.log('[댓글 리스트] comments:', comments);
+    }
+  }, [initialComments, pendingComments]);
+
   const [commentText, setCommentText] = useState('');
   const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -39,7 +51,12 @@ const IssueComments: React.FC<IssueCommentsProps> = ({ issue, user, initialComme
     const files = e.target.files;
     if (files && files.length > 0) {
       const newFiles = Array.from(files);
-      setAttachedFiles(prev => [...prev, ...newFiles]);
+      const oversized = newFiles.filter((f) => f.size > MAX_FILE_SIZE_BYTES);
+      if (oversized.length > 0) {
+        alert(`파일당 최대 10MB까지 업로드 가능합니다. (초과: ${oversized.map((f) => f.name).join(', ')})`);
+      }
+      const validFiles = newFiles.filter((f) => f.size <= MAX_FILE_SIZE_BYTES);
+      setAttachedFiles((prev) => [...prev, ...validFiles]);
     }
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
@@ -52,7 +69,7 @@ const IssueComments: React.FC<IssueCommentsProps> = ({ issue, user, initialComme
 
   const handleSubmitComment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !commentText.trim()) return;
+    if (!user || (!commentText.trim() && attachedFiles.length === 0)) return;
 
     const content = commentText.trim();
     const newComment: Opinion = {
@@ -73,7 +90,7 @@ const IssueComments: React.FC<IssueCommentsProps> = ({ issue, user, initialComme
     setPendingComments(prev => [...prev, newComment]);
 
     try {
-      await issuesApi.addComment(issue.id, content);
+      await issuesApi.addComment(issue.id, content, attachedFiles.length > 0 ? attachedFiles : undefined);
       await queryClient.invalidateQueries({ queryKey: ['issue', 'detail', issue.id] });
       await queryClient.refetchQueries({ queryKey: ['issue', 'detail', issue.id] });
       setPendingComments([]); // refetch 완료 후 제거 (API 응답에 반영됨)
@@ -192,18 +209,48 @@ const IssueComments: React.FC<IssueCommentsProps> = ({ issue, user, initialComme
                 <p className="text-gray-700 whitespace-pre-line break-words leading-relaxed">
                   {comment.text}
                 </p>
-                {/* 첨부 파일 표시 */}
+                {/* 첨부 파일 표시 - 다운로드: GET /api/files/download/{fileSid} */}
                 {comment.attachments && comment.attachments.length > 0 && (
                   <div className="mt-2 space-y-1">
-                    {comment.attachments.map((attachment) => (
-                      <div key={attachment.id} className="flex items-center gap-2 text-xs text-gray-600">
-                        <File className="w-3 h-3" />
-                        <span>{attachment.name}</span>
-                        <span className="text-gray-400">
-                          ({formatFileSize(attachment.size)})
-                        </span>
-                      </div>
-                    ))}
+                    {comment.attachments.map((attachment) => {
+                      const downloadUrl = `/api/files/download/${attachment.id}`;
+                      return (
+                        <div key={attachment.id} className="flex items-center gap-2 text-xs text-gray-600">
+                          <File className="w-3 h-3 flex-shrink-0" />
+                          <span className="truncate">{attachment.name}</span>
+                          {attachment.size > 0 && (
+                            <span className="text-gray-400 flex-shrink-0">
+                              ({formatFileSize(attachment.size)})
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                const token = localStorage.getItem('token');
+                                const headers: HeadersInit = {};
+                                if (token) headers.Authorization = `Bearer ${token}`;
+                                const res = await fetch(downloadUrl, { credentials: 'include', headers });
+                                if (!res.ok) throw new Error(`다운로드 실패 (${res.status})`);
+                                const blob = await res.blob();
+                                const url = URL.createObjectURL(blob);
+                                const a = document.createElement('a');
+                                a.href = url;
+                                a.download = attachment.name;
+                                a.click();
+                                URL.revokeObjectURL(url);
+                              } catch {
+                                alert('파일 다운로드에 실패했습니다.');
+                              }
+                            }}
+                            className="ml-1 p-1 text-water-blue-600 hover:bg-water-blue-50 rounded transition-colors"
+                            title="다운로드"
+                          >
+                            <Download className="w-3 h-3" />
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -271,6 +318,7 @@ const IssueComments: React.FC<IssueCommentsProps> = ({ issue, user, initialComme
                   {attachedFiles.length > 0 && (
                     <span className="text-xs text-gray-500">({attachedFiles.length}개)</span>
                   )}
+                  <span className="text-xs text-gray-400">파일당 최대 10MB</span>
                 </div>
                 <button
                   type="submit"

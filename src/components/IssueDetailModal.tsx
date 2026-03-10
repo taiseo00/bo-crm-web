@@ -95,7 +95,14 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
         referenceIds?: string[];
         createdAt: string;
         updatedAt?: string;
-        comments?: Array<{ commnetSid?: number; commentSid?: number; content?: string; userId?: string; commentDate?: string }>;
+        comments?: Array<{
+          commnetSid?: number;
+          commentSid?: number;
+          content?: string;
+          userId?: string;
+          commentDate?: string;
+          files?: Array<{ fileSid?: number; originName?: string; fileUrl?: string }>;
+        }>;
       }>(responseData) ?? (typeof responseData === 'object' && responseData !== null ? responseData : null);
       return raw && (raw.issueSid != null || raw.title) ? raw : null;
     },
@@ -116,14 +123,26 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
   // API 댓글 형식: { commnetSid, content, userId, commentDate } → Opinion (commnetSid 오타 대응)
   const apiComments = useMemo(() => {
     const arr = apiDetailRaw?.comments ?? [];
-    return arr.map((c: { commnetSid?: number; commentSid?: number; content?: string; userId?: string; commentDate?: string }, i: number) => {
+    if (import.meta.env.DEV && arr.length > 0) {
+      console.log('[댓글 리스트] API raw:', arr);
+    }
+    return arr.map((c: { commnetSid?: number; commentSid?: number; content?: string; userId?: string; commentDate?: string; files?: Array<{ fileSid?: number; originName?: string; fileUrl?: string }> }, i: number) => {
       const sid = (c as { commnetSid?: number }).commnetSid ?? (c as { commentSid?: number }).commentSid;
+      const files = (c.files ?? []) as Array<{ fileSid?: number; originName?: string; fileUrl?: string }>;
+      const attachments = files.map((f, fi) => ({
+        id: String(f.fileSid ?? `file-${i}-${fi}`),
+        name: f.originName ?? '파일',
+        size: 0,
+        type: '',
+        url: f.fileUrl,
+      }));
       return {
         id: sid != null ? String(sid) : `comment-${i}`,
         text: c.content ?? '',
         authorId: c.userId ?? '',
         authorName: (getUserName(c.userId ?? '') || c.userId) ?? '-',
         createdAt: c.commentDate ? new Date(c.commentDate) : new Date(),
+        attachments: attachments.length > 0 ? attachments : undefined,
       };
     });
   }, [apiDetailRaw?.comments, getUserName]);

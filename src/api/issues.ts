@@ -36,9 +36,15 @@ export const issuesApi = {
   /** I003_IFD_004 - 이슈 삭제 */
   delete: (issueSid: number | string) => apiClient.delete(`issues/delete/${issueSid}`),
 
-  /** I003_IFD_005 - 댓글 등록 POST /api/comments/{id}/add */
-  addComment: (issueSid: number | string, content: string) =>
-    apiClient.post(`comments/${issueSid}/add`, { content }),
+  /** I003_IFD_005 - 댓글 등록 POST /api/comments/{id}/add (multipart/form-data) */
+  addComment: (issueSid: number | string, content: string, files?: File[]) => {
+    const formData = new FormData();
+    const requestBlob = new Blob([JSON.stringify({ content })], { type: 'application/json' });
+    formData.append('request', requestBlob, 'request.json');
+    const validFiles = files?.filter((f) => f && f.size > 0) ?? [];
+    validFiles.forEach((file) => formData.append('files', file, file.name));
+    return apiClient.post(`comments/${issueSid}/add`, formData);
+  },
 
   /** I003_IFD_006 - 댓글 삭제 (commentSid로 삭제) */
   deleteComment: (commentSid: number | string) => apiClient.delete(`comments/${commentSid}`),
