@@ -60,8 +60,8 @@ interface AppProviderProps {
 
 function loadUserFromStorage(): User | null {
   try {
-    const token = localStorage.getItem('token');
-    const savedUser = localStorage.getItem('user');
+    const token = sessionStorage.getItem('token');
+    const savedUser = sessionStorage.getItem('user');
     if (!token || !savedUser || savedUser === 'undefined') return null;
     return JSON.parse(savedUser) as User;
   } catch {
@@ -105,7 +105,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
           setUser((prev) => {
             if (!prev) return null;
             const updated = { ...prev, roleDisplay: apiRole };
-            localStorage.setItem('user', JSON.stringify(updated));
+            sessionStorage.setItem('user', JSON.stringify(updated));
             return updated;
           });
         }
@@ -194,7 +194,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
       const token = res.accessToken;
       if (!token) return false;
 
-      localStorage.setItem('token', token);
+      sessionStorage.setItem('token', token);
 
       // /gateway/sis-api-op/user/list 호출하여 userName으로 프로필 매핑
       let user: User = {
@@ -233,9 +233,9 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
       }
 
       setUser(user);
-      localStorage.setItem('user', JSON.stringify(user));
+      sessionStorage.setItem('user', JSON.stringify(user));
       if (password) {
-        localStorage.setItem(`itm_password_${user.id}`, password);
+        sessionStorage.setItem(`itm_password_${user.id}`, password);
       }
       return true;
     } catch {
@@ -246,9 +246,9 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
   const logout = () => {
     closeNotificationSse();
     setUser(null);
-    localStorage.removeItem('user');
-    localStorage.removeItem('token');
-    localStorage.removeItem('refreshToken');
+    sessionStorage.removeItem('user');
+    sessionStorage.removeItem('token');
+    sessionStorage.removeItem('refreshToken');
     window.location.href = '/cms/login';
   };
 
@@ -523,11 +523,11 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
       closeNotificationSse();
       return;
     }
-    const token = localStorage.getItem('token');
+    const token = sessionStorage.getItem('token');
     if (!token) {
       // 로그인 직후 effect가 token 저장보다 먼저 실행될 수 있음 → 짧은 지연 후 재시도
       const t = setTimeout(() => {
-        const retryToken = localStorage.getItem('token');
+        const retryToken = sessionStorage.getItem('token');
         if (retryToken) {
           subscribeNotificationSse(retryToken, createSseCallback(user));
         }
@@ -563,7 +563,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
       console.warn('[이메일 연동] userSid가 없어 로컬만 업데이트합니다.');
       const updatedUser = { ...user, linkedEmail: email };
       setUser(updatedUser);
-      localStorage.setItem('user', JSON.stringify(updatedUser));
+      sessionStorage.setItem('user', JSON.stringify(updatedUser));
       return;
     }
     try {
@@ -578,7 +578,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
       });
       const updatedUser = { ...user, linkedEmail: email };
       setUser(updatedUser);
-      localStorage.setItem('user', JSON.stringify(updatedUser));
+      sessionStorage.setItem('user', JSON.stringify(updatedUser));
     } catch (err) {
       console.error('[이메일 연동] API 호출 실패:', err);
       throw err;
