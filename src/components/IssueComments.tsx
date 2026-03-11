@@ -175,78 +175,9 @@ const IssueComments: React.FC<IssueCommentsProps> = ({ issue, user, initialComme
           <h3 className="text-lg font-semibold text-gray-800">댓글</h3>
         </div>
 
-        {/* 댓글 목록 (스크롤 가능) */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          {/* 댓글 목록 - 생성일 기준 내림차순 정렬 (최신 것부터) */}
-          {[...comments].sort((a, b) => {
-            const dateA = new Date(a.createdAt).getTime();
-            const dateB = new Date(b.createdAt).getTime();
-            return dateB - dateA;
-          }).map(comment => (
-            <div key={comment.id} className="flex items-start gap-3">
-              <div className="w-10 h-10 bg-gradient-to-br from-water-blue-500 to-water-teal-500 rounded-full flex items-center justify-center text-white font-bold flex-shrink-0 mt-0.5">
-                {comment.authorName.charAt(0)}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between gap-2 mb-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium text-gray-800">{comment.authorName}</span>
-                    <span className="text-gray-400">•</span>
-                    <span className="text-sm text-gray-500">
-                      {format(new Date(comment.createdAt), 'yyyy-MM-dd HH:mm', { locale: ko })}
-                    </span>
-                  </div>
-                  {canDeleteComment(comment) && (
-                    <button
-                      onClick={() => handleDeleteClick(comment.id)}
-                      className="p-1 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
-                      title="댓글 삭제"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-                <p className="text-gray-700 whitespace-pre-line break-words leading-relaxed">
-                  {comment.text}
-                </p>
-                {/* 첨부 파일 표시 - 다운로드: GET /api/files/download/{fileSid} */}
-                {comment.attachments && comment.attachments.length > 0 && (
-                  <div className="mt-2 space-y-1">
-                    {comment.attachments.map((attachment) => (
-                        <div key={attachment.id} className="flex items-center gap-2 text-xs text-gray-600">
-                          <File className="w-3 h-3 flex-shrink-0" />
-                          <span className="truncate">{attachment.name}</span>
-                          {attachment.size > 0 && (
-                            <span className="text-gray-400 flex-shrink-0">
-                              ({formatFileSize(attachment.size)})
-                            </span>
-                          )}
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              try {
-                                await filesApi.downloadFile(attachment.id, attachment.name);
-                              } catch {
-                                alert('파일 다운로드에 실패했습니다.');
-                              }
-                            }}
-                            className="ml-1 p-1 text-water-blue-600 hover:bg-water-blue-50 rounded transition-colors"
-                            title="다운로드"
-                          >
-                            <Download className="w-3 h-3" />
-                          </button>
-                        </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* 댓글 입력 영역 */}
+        {/* 댓글 입력 영역 - 리스트 위 고정 */}
         {!isReadOnly && (
-          <div className="p-4 border-t border-gray-100" data-comment-area="true">
+          <div className="p-4 border-b border-gray-100 flex-shrink-0" data-comment-area="true">
             <form onSubmit={handleSubmitComment} className="space-y-3">
               <textarea
                 ref={textareaRef}
@@ -318,6 +249,75 @@ const IssueComments: React.FC<IssueCommentsProps> = ({ issue, user, initialComme
             </form>
           </div>
         )}
+
+        {/* 댓글 목록 (스크롤 가능) */}
+        <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          {/* 댓글 목록 - 생성일 기준 내림차순 정렬 (최신 것부터) */}
+          {[...comments].sort((a, b) => {
+            const dateA = new Date(a.createdAt).getTime();
+            const dateB = new Date(b.createdAt).getTime();
+            return dateB - dateA;
+          }).map(comment => (
+            <div key={comment.id} className="flex items-start gap-3">
+              <div className="w-10 h-10 bg-gradient-to-br from-water-blue-500 to-water-teal-500 rounded-full flex items-center justify-center text-white font-bold flex-shrink-0 mt-0.5">
+                {comment.authorName.charAt(0)}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium text-gray-800">{comment.authorName}</span>
+                    <span className="text-gray-400">•</span>
+                    <span className="text-sm text-gray-500">
+                      {format(new Date(comment.createdAt), 'yyyy-MM-dd HH:mm', { locale: ko })}
+                    </span>
+                  </div>
+                  {canDeleteComment(comment) && (
+                    <button
+                      onClick={() => handleDeleteClick(comment.id)}
+                      className="p-1 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
+                      title="댓글 삭제"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+                <p className="text-gray-700 whitespace-pre-line break-words leading-relaxed">
+                  {comment.text}
+                </p>
+                {/* 첨부 파일 표시 - 다운로드: GET /api/files/download/{fileSid} */}
+                {comment.attachments && comment.attachments.length > 0 && (
+                  <div className="mt-2 space-y-1">
+                    {comment.attachments.map((attachment) => (
+                        <div key={attachment.id} className="flex items-center gap-2 text-xs text-gray-600">
+                          <File className="w-3 h-3 flex-shrink-0" />
+                          <span className="truncate">{attachment.name}</span>
+                          {attachment.size > 0 && (
+                            <span className="text-gray-400 flex-shrink-0">
+                              ({formatFileSize(attachment.size)})
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await filesApi.downloadFile(attachment.id, attachment.name);
+                              } catch {
+                                alert('파일 다운로드에 실패했습니다.');
+                              }
+                            }}
+                            className="ml-1 p-1 text-water-blue-600 hover:bg-water-blue-50 rounded transition-colors"
+                            title="다운로드"
+                          >
+                            <Download className="w-3 h-3" />
+                          </button>
+                        </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* 댓글 삭제 확인 모달 */}
