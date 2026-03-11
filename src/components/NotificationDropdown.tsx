@@ -147,11 +147,6 @@ const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
                             <p className="text-xs text-gray-600 mt-1 line-clamp-2">
                               {notification.message}
                             </p>
-                            {notification.issueTitle && (
-                              <p className="text-xs text-water-blue-600 mt-1 truncate">
-                                이슈: {notification.issueTitle}
-                              </p>
-                            )}
                             <p className="text-xs text-gray-400 mt-2">
                               {format(new Date(notification.createdAt), 'yyyy-MM-dd HH:mm', { locale: ko })}
                             </p>
