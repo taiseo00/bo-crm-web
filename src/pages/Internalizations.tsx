@@ -31,7 +31,7 @@ const Internalizations: React.FC = () => {
     user?: { userId?: string; userName?: string; user_id?: string; user_name?: string };
     createdAt: string;
     updatedAt?: string;
-    source?: 'issue' | 'meeting';
+    comments?: unknown[];
   };
 
   const { data: completeData } = useQuery({
@@ -99,7 +99,7 @@ const Internalizations: React.FC = () => {
         issueDescription: r.shortDescription ?? '',
         finalStatus: 'RESOLVED' as const,
         updatedAt: r.updatedAt ?? r.createdAt,
-        source: (r.source ?? 'issue') as 'issue' | 'meeting',
+        commentCount: Array.isArray(r.comments) ? r.comments.length : 0,
         priority: (r.priority === 3 ? 'URGENT' : r.priority === 2 ? 'HIGH' : r.priority === 1 ? 'MEDIUM' : 'LOW') as import('../types').Priority,
         reporterId,
         reporterName,
@@ -108,14 +108,13 @@ const Internalizations: React.FC = () => {
       };
         });
     }
-    // 로컬 데이터: closedDate를 updatedAt으로 매핑
     return contextClosedTickets.map((t) => ({
       ...t,
       updatedAt: t.closedDate,
+      commentCount: 0,
     }));
   }, [completeData, contextClosedTickets, getUserName]);
   const [filterStatus, setFilterStatus] = useState<'all' | IssueStatus>('all');
-  const [filterSource, setFilterSource] = useState<'all' | 'issue' | 'meeting'>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedIssueId, setSelectedIssueId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -141,10 +140,7 @@ const Internalizations: React.FC = () => {
       // 상태 필터
       const matchesStatus = filterStatus === 'all' || ticket.finalStatus === filterStatus;
 
-      // 출처 필터
-      const matchesSource = filterSource === 'all' || ticket.source === filterSource;
-
-      return matchesSearch && matchesStatus && matchesSource;
+      return matchesSearch && matchesStatus;
     })
     .sort((a, b) => {
       // 최신 수정일 순 정렬
@@ -203,11 +199,6 @@ const Internalizations: React.FC = () => {
     }
   };
 
-  const getSourceText = (source: 'issue' | 'meeting') => {
-    return source === 'issue' ? '이슈 목록' : '주간 회의';
-  };
-
-
   return (
     <motion.div
       className="p-3 md:p-6 w-full"
@@ -248,18 +239,6 @@ const Internalizations: React.FC = () => {
             </select>
           </div>
 
-          {/* 출처 필터 */}
-          <div className="flex items-center gap-1.5 md:gap-2">
-            <select
-              value={filterSource}
-              onChange={(e) => setFilterSource(e.target.value as 'all' | 'issue' | 'meeting')}
-              className="px-2 md:px-4 py-1.5 md:py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-water-blue-500 focus:border-transparent outline-none bg-white text-xs md:text-sm"
-            >
-              <option value="all">전체 출처</option>
-              <option value="issue">이슈 목록</option>
-              <option value="meeting">주간 회의</option>
-            </select>
-          </div>
         </div>
       </motion.div>
 
@@ -277,7 +256,7 @@ const Internalizations: React.FC = () => {
             <div className="col-span-6 md:col-span-4">제목</div>
             <div className="col-span-2 hidden md:block">등록자</div>
             <div className="col-span-2 md:col-span-1">우선순위</div>
-            <div className="col-span-2 md:col-span-1">출처</div>
+            <div className="col-span-2 md:col-span-1">댓글</div>
             <div className="col-span-2 md:col-span-1">등록일</div>
             <div className="col-span-2 md:col-span-1">수정일</div>
             <div className="col-span-1 hidden xl:block">상태</div>
@@ -342,9 +321,11 @@ const Internalizations: React.FC = () => {
                   </div>
                 </div>
 
-                {/* 출처 */}
+                {/* 댓글 갯수 */}
                 <div className="col-span-2 md:col-span-1 flex items-center">
-                  <span className="text-xs md:text-sm text-gray-700 truncate">{getSourceText(ticket.source)}</span>
+                  <span className="text-xs md:text-sm text-gray-700">
+                    {ticket.commentCount ?? 0}개
+                  </span>
                 </div>
 
                 {/* 등록일 */}
@@ -378,7 +359,7 @@ const Internalizations: React.FC = () => {
             <Archive className="w-16 h-16 text-gray-300 mx-auto mb-4" />
             <h3 className="text-lg font-semibold text-gray-800 mb-2">완료된 이슈가 없습니다</h3>
             <p className="text-gray-500">
-              {searchTerm || filterStatus !== 'all' || filterSource !== 'all'
+              {searchTerm || filterStatus !== 'all'
                 ? '검색 조건에 맞는 완료된 이슈가 없습니다.'
                 : '아직 완료된 이슈가 없습니다. 이슈 목록이나 주간 회의에서 이슈를 종료하면 여기에 보관됩니다.'}
             </p>
