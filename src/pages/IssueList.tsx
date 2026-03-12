@@ -33,7 +33,7 @@ const IssueList: React.FC = () => {
       const res = searchTerm.trim()
         ? await issuesApi.search(searchTerm.trim())
         : await issuesApi.getList();
-      return parseArray<{ issueSid: number; title: string; shortDescription?: string; statusCode: number | string; priority: number; userId: string; referenceIds?: string[]; createdAt: string; reopen?: boolean }>(res.data);
+      return parseArray<{ issueSid: number; title: string; shortDescription?: string; statusCode: number | string; priority: number; userId: string; referenceIds?: string[]; createdAt: string; updatedAt?: string; reopen?: boolean }>(res.data);
     },
     enabled: !!user,
   });
@@ -63,7 +63,7 @@ const IssueList: React.FC = () => {
         cc: (r.referenceIds ?? []).map((id) => ({ id, name: getUserName(id) || id })),
         readLevel: 'SAWON' as const,
         createdAt: new Date(r.createdAt),
-        updatedAt: new Date(r.createdAt),
+        updatedAt: new Date(r.updatedAt ?? r.createdAt),
         reopened: !!r.reopen,
         category: '',
       })) as Issue[];
@@ -99,9 +99,9 @@ const IssueList: React.FC = () => {
       return matchesSearch && matchesStatus && matchesPriority && canView;
     })
     .sort((a, b) => {
-      const dateA = new Date(a.createdAt).getTime();
-      const dateB = new Date(b.createdAt).getTime();
-      return dateB - dateA; // 등록일 내림차순
+      const dateA = new Date(a.updatedAt).getTime();
+      const dateB = new Date(b.updatedAt).getTime();
+      return dateB - dateA; // 수정일 내림차순
     });
 
   const getStatusColor = (status: IssueStatus | number) => {
@@ -403,7 +403,7 @@ const IssueList: React.FC = () => {
                   </span>
                   <span className="flex items-center gap-1">
                     <Calendar className="w-3.5 h-3.5 text-gray-400" />
-                    {format(new Date(issue.createdAt), 'MM.dd', { locale: ko })}
+                    등록 {format(new Date(issue.createdAt), 'MM.dd', { locale: ko })} / 수정 {format(new Date(issue.updatedAt), 'MM.dd', { locale: ko })}
                   </span>
                 </div>
               </motion.div>
@@ -433,12 +433,13 @@ const IssueList: React.FC = () => {
         <div className="bg-gray-50 border-b border-gray-200">
           <div className="grid grid-cols-12 gap-4 px-6 py-4 text-sm font-semibold text-gray-600 uppercase tracking-wide">
             <div className="col-span-1">이슈ID</div>
-            <div className="col-span-5">제목</div>
+            <div className="col-span-4">제목</div>
             <div className="col-span-2">상태</div>
             <div className="col-span-1">우선순위</div>
             <div className="col-span-1">참조자</div>
             <div className="col-span-1">등록자</div>
             <div className="col-span-1">등록일</div>
+            <div className="col-span-1">수정일</div>
           </div>
         </div>
 
@@ -457,7 +458,7 @@ const IssueList: React.FC = () => {
                 <div className="col-span-1">
                   <div className="text-gray-500 font-medium font-mono">{issue.id}</div>
                 </div>
-                <div className="col-span-5">
+                <div className="col-span-4">
                   <div className="flex-1">
                     <h3 className="font-semibold text-gray-800 hover:text-water-blue-600 transition-colors truncate">
                       {issue.title}
@@ -494,7 +495,7 @@ const IssueList: React.FC = () => {
                         ? '미지정'
                         : issue.cc.length === 1
                           ? issue.cc[0].name
-                          : `${issue.cc[0].name}외 ${issue.cc.length - 1}명`}
+                          : `${issue.cc[0].name} 외 ${issue.cc.length - 1}명`}
                     </span>
                   </div>
                 </div>
@@ -509,6 +510,14 @@ const IssueList: React.FC = () => {
                     <Calendar className="w-4 h-4 text-gray-400" />
                     <span className="text-sm text-gray-600">
                       {format(new Date(issue.createdAt), 'MM.dd', { locale: ko })}
+                    </span>
+                  </div>
+                </div>
+                <div className="col-span-1">
+                  <div className="flex items-center space-x-1">
+                    <Calendar className="w-4 h-4 text-gray-400" />
+                    <span className="text-sm text-gray-600">
+                      {format(new Date(issue.updatedAt), 'MM.dd', { locale: ko })}
                     </span>
                   </div>
                 </div>
