@@ -30,7 +30,7 @@ const Internalizations: React.FC = () => {
     reporter_id?: string;
     user?: { userId?: string; userName?: string; user_id?: string; user_name?: string };
     createdAt: string;
-    closedDate?: string;
+    updatedAt?: string;
     source?: 'issue' | 'meeting';
   };
 
@@ -98,7 +98,7 @@ const Internalizations: React.FC = () => {
         issueTitle: r.title,
         issueDescription: r.shortDescription ?? '',
         finalStatus: 'RESOLVED' as const,
-        closedDate: r.closedDate ?? r.createdAt,
+        updatedAt: r.updatedAt ?? r.createdAt,
         source: (r.source ?? 'issue') as 'issue' | 'meeting',
         priority: (r.priority === 3 ? 'URGENT' : r.priority === 2 ? 'HIGH' : r.priority === 1 ? 'MEDIUM' : 'LOW') as import('../types').Priority,
         reporterId,
@@ -108,7 +108,11 @@ const Internalizations: React.FC = () => {
       };
         });
     }
-    return contextClosedTickets;
+    // 로컬 데이터: closedDate를 updatedAt으로 매핑
+    return contextClosedTickets.map((t) => ({
+      ...t,
+      updatedAt: t.closedDate,
+    }));
   }, [completeData, contextClosedTickets, getUserName]);
   const [filterStatus, setFilterStatus] = useState<'all' | IssueStatus>('all');
   const [filterSource, setFilterSource] = useState<'all' | 'issue' | 'meeting'>('all');
@@ -143,8 +147,10 @@ const Internalizations: React.FC = () => {
       return matchesSearch && matchesStatus && matchesSource;
     })
     .sort((a, b) => {
-      // 최신 종료일 순 정렬
-      return new Date(b.closedDate).getTime() - new Date(a.closedDate).getTime();
+      // 최신 수정일 순 정렬
+      const dateA = new Date(a.updatedAt).getTime();
+      const dateB = new Date(b.updatedAt).getTime();
+      return dateB - dateA;
     });
 
   const getStatusColor = (status: IssueStatus) => {
@@ -273,7 +279,7 @@ const Internalizations: React.FC = () => {
             <div className="col-span-2 md:col-span-1">우선순위</div>
             <div className="col-span-2 md:col-span-1">출처</div>
             <div className="col-span-2 md:col-span-1">등록일</div>
-            <div className="col-span-2 md:col-span-1">종료일</div>
+            <div className="col-span-2 md:col-span-1">수정일</div>
             <div className="col-span-1 hidden xl:block">상태</div>
           </div>
         </div>
@@ -348,10 +354,10 @@ const Internalizations: React.FC = () => {
                   </span>
                 </div>
 
-                {/* 종료일 */}
+                {/* 수정일 */}
                 <div className="col-span-2 md:col-span-1 flex items-center">
                   <span className="text-xs md:text-sm text-gray-600 font-medium">
-                    {format(new Date(ticket.closedDate), 'yyyy-MM-dd', { locale: ko })}
+                    {format(new Date(ticket.updatedAt), 'yyyy-MM-dd', { locale: ko })}
                   </span>
                 </div>
 
