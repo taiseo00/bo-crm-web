@@ -7,6 +7,7 @@ import { useUserNames } from '../hooks/useUserNames';
 import { Search, Plus, User as UserIcon, Calendar, AlertCircle, Filter, X, ChevronDown, ChevronUp } from 'lucide-react';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
+import { stripHtmlAndMarkdown } from '../utils/stripContent';
 import { motion, AnimatePresence } from 'framer-motion';
 import IssueDetailModal from '../components/IssueDetailModal';
 import CreateIssueModal from '../components/CreateIssueModal';
@@ -77,7 +78,7 @@ const IssueList: React.FC = () => {
       // 검색 (제목, 설명)
       const matchesSearch = searchTerm === '' || (
         issue.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        issue.description.toLowerCase().includes(searchTerm.toLowerCase())
+        stripHtmlAndMarkdown(issue.description ?? '').toLowerCase().includes(searchTerm.toLowerCase())
       );
 
       // 상태 필터
@@ -392,7 +393,7 @@ const IssueList: React.FC = () => {
                   </div>
                 </div>
                 <h3 className="font-semibold text-gray-800 line-clamp-2 mb-1">{issue.title}</h3>
-                <p className="text-sm text-gray-500 line-clamp-2 mb-3">{issue.description}</p>
+                <p className="text-sm text-gray-500 line-clamp-2 mb-3">{stripHtmlAndMarkdown(issue.description ?? '')}</p>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600">
                   <span className="flex items-center gap-1">
                     <UserIcon className="w-3.5 h-3.5 text-gray-400" />
@@ -463,7 +464,7 @@ const IssueList: React.FC = () => {
                     <h3 className="font-semibold text-gray-800 hover:text-water-blue-600 transition-colors truncate">
                       {issue.title}
                     </h3>
-                    <p className="text-sm text-gray-500 truncate mt-1">{issue.description}</p>
+                    <p className="text-sm text-gray-500 truncate mt-1">{stripHtmlAndMarkdown(issue.description ?? '')}</p>
                   </div>
                 </div>
                 <div className="col-span-2 flex items-center gap-2">

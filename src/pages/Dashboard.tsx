@@ -7,6 +7,7 @@ import { IssueStatus, statusCodeToStatus, getIssueStatusLabel } from '../types';
 import { Droplets, FileText, Clock, CheckCircle2, TrendingUp, Calendar as CalendarIcon } from 'lucide-react';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
+import { stripHtmlAndMarkdown } from '../utils/stripContent';
 import { motion } from 'framer-motion';
 import Calendar from '../components/Calendar';
 import IssueDetailModal from '../components/IssueDetailModal';
@@ -492,7 +493,7 @@ const Dashboard: React.FC = () => {
                           {issue.reporterName} • {format(new Date(issue.createdAt), 'yyyy.MM.dd HH:mm', { locale: ko })}
                         </p>
                         {issue.description && (
-                          <p className="text-xs text-gray-600 line-clamp-1">{issue.description}</p>
+                          <p className="text-xs text-gray-600 line-clamp-1">{stripHtmlAndMarkdown(issue.description)}</p>
                         )}
                       </div>
                     </div>

@@ -8,6 +8,7 @@ import { Priority, IssueStatus, RankLevel, StatusCode } from '../types';
 import { Calendar as CalendarIcon, CheckCircle2, FileText, Clock, Search, Filter, ArrowUpDown, X, User, Paperclip, Link as LinkIcon, ExternalLink, ArrowLeft, File, Download } from 'lucide-react';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
+import { stripHtmlAndMarkdown } from '../utils/stripContent';
 import { motion } from 'framer-motion';
 import { getDaysSinceCreation } from '../utils/ticket';
 import {
@@ -370,7 +371,7 @@ const MeetingAgendas: React.FC = () => {
       const term = searchTerm.toLowerCase();
       return (
         ticket.title.toLowerCase().includes(term) ||
-        ticket.description.toLowerCase().includes(term) ||
+        stripHtmlAndMarkdown(ticket.description ?? '').toLowerCase().includes(term) ||
         ticket.reporterName.toLowerCase().includes(term)
       );
     });

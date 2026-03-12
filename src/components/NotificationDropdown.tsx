@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import type { Notification, NotificationType } from '../types';
+import { stripHtmlAndMarkdown } from '../utils/stripContent';
 
 interface NotificationDropdownProps {
   isOpen: boolean;
@@ -145,7 +146,7 @@ const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
                               {notification.title}
                             </p>
                             <p className="text-xs text-gray-600 mt-1 line-clamp-2">
-                              {notification.message}
+                              {stripHtmlAndMarkdown(notification.message ?? '')}
                             </p>
                             <p className="text-xs text-gray-400 mt-2">
                               {format(new Date(notification.createdAt), 'yyyy-MM-dd HH:mm', { locale: ko })}

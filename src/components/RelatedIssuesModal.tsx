@@ -8,6 +8,7 @@ import IssueDetailModal from './IssueDetailModal';
 import { motion, AnimatePresence } from 'framer-motion';
 import { issuesApi, parseArray } from '../api';
 import { useUserNames } from '../hooks/useUserNames';
+import { stripHtmlAndMarkdown } from '../utils/stripContent';
 
 const priorityCodeToPriority = (code: number): Priority => {
   const map: Record<number, Priority> = { 0: 'LOW', 1: 'MEDIUM', 2: 'HIGH', 3: 'URGENT' };
@@ -98,7 +99,7 @@ const RelatedIssuesModal: React.FC<RelatedIssuesModalProps> = ({
     const searchLower = searchTerm.toLowerCase();
     return (
       issue.title.toLowerCase().includes(searchLower) ||
-      (issue.description ?? '').toLowerCase().includes(searchLower) ||
+      stripHtmlAndMarkdown(issue.description ?? '').toLowerCase().includes(searchLower) ||
       issue.id.toLowerCase().includes(searchLower)
     );
   });
@@ -267,7 +268,7 @@ const RelatedIssuesModal: React.FC<RelatedIssuesModalProps> = ({
                                 </span>
                               </div>
                               {issue.description && (
-                                <p className="text-xs text-gray-600 line-clamp-2 mb-2">{issue.description}</p>
+                                <p className="text-xs text-gray-600 line-clamp-2 mb-2">{stripHtmlAndMarkdown(issue.description)}</p>
                               )}
                             </div>
                           </div>
@@ -326,7 +327,7 @@ const RelatedIssuesModal: React.FC<RelatedIssuesModalProps> = ({
                                   </span>
                                 </div>
                                 {issue.description && (
-                                  <p className="text-xs text-gray-600 line-clamp-2 mb-2">{issue.description}</p>
+                                  <p className="text-xs text-gray-600 line-clamp-2 mb-2">{stripHtmlAndMarkdown(issue.description)}</p>
                                 )}
                               </div>
                             </div>

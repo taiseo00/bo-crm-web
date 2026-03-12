@@ -2,6 +2,7 @@ import React from 'react';
 import { X, Calendar as CalendarIcon } from 'lucide-react';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
+import { stripHtmlAndMarkdown } from '../utils/stripContent';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { Issue, IssueStatus, User } from '../types';
 import { getIssueStatusLabel } from '../types';
@@ -162,7 +163,7 @@ const DateIssuesSlideModal: React.FC<DateIssuesSlideModalProps> = ({
                         </div>
                         {issue.description && (
                           <p className="text-xs text-gray-600 line-clamp-2 mb-2">
-                            {issue.description}
+                            {stripHtmlAndMarkdown(issue.description)}
                           </p>
                         )}
                         <div className="flex items-center justify-between text-xs text-gray-500">
