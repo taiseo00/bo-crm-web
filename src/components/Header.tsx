@@ -4,7 +4,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useApp } from '../context/AppContext';
 import NotificationSlideModal from './NotificationSlideModal';
 import ProfileSlideModal from './ProfileSlideModal';
-import { useNavigate } from 'react-router-dom';
 import { dashboardApi, parseObject } from '../api';
 
 interface HeaderProps {
@@ -13,12 +12,12 @@ interface HeaderProps {
 }
 
 const Header: React.FC<HeaderProps> = ({ title, onMenuClick }) => {
-  const navigate = useNavigate();
   const { 
     user, 
     notifications, 
     markNotificationAsRead,
     markAllNotificationsAsRead,
+    setOpenIssueId,
     updateUserLinkedEmail
   } = useApp();
   const [showProfileModal, setShowProfileModal] = useState(false);
@@ -94,9 +93,8 @@ const Header: React.FC<HeaderProps> = ({ title, onMenuClick }) => {
             )}
             unreadCount={notifications.filter(n => n.userId === user.id && !n.read).length}
             onNotificationClick={(notification) => {
-              if (notification.issueId) {
-                navigate(`/issues`);
-                // TODO: 이슈 상세 모달 열기
+              if (notification.issueSid != null) {
+                setOpenIssueId(String(notification.issueSid));
               }
               setShowNotificationModal(false);
             }}

@@ -18,7 +18,7 @@ interface AppContextType {
 
   // Issues
   issues: Issue[];
-  addIssue: (issue: Omit<Issue, 'id' | 'createdAt' | 'updatedAt' | 'status'>) => void;
+  addIssue: (issue: Omit<Issue, 'id' | 'createdAt' | 'updatedAt' | 'status'>, issueId: string) => void;
   updateIssue: (issueId: string, issueData: Partial<Issue>) => void;
   deleteIssue: (issueId: string) => void;
   updateIssueStatus: (issueId: string, status: IssueStatus, closedReason?: string) => void;
@@ -40,6 +40,11 @@ interface AppContextType {
   addNotification: (notification: Omit<Notification, 'id' | 'createdAt' | 'read'>) => void;
   markNotificationAsRead: (notificationId: string) => void;
   markAllNotificationsAsRead: () => void;
+
+  // 전역 이슈 상세 모달 (알림 클릭 등)
+  openIssueId: string | null;
+  setOpenIssueId: (issueId: string | null) => void;
+
   updateUserLinkedEmail: (userId: string, email: string) => Promise<void>;
   updatePassword: (userId: string, currentPassword: string, newPassword: string) => Promise<{ success: boolean; message?: string }>;
 }
@@ -77,6 +82,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
   const [internalizations, setInternalizations] = useState<Internalization[]>(EMPTY_INTERNALIZATIONS);
   const [closedTickets, setClosedTickets] = useState<ClosedTicket[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [openIssueId, setOpenIssueId] = useState<string | null>(null);
 
   // 알림 복구 (user/token은 loadUserFromStorage에서 초기 로드)
   useEffect(() => {
@@ -252,10 +258,10 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     window.location.href = '/cms/login';
   };
 
-  const addIssue = (issueData: Omit<Issue, 'id' | 'createdAt' | 'updatedAt' | 'status' | 'cc' | 'readLevel'> & { cc?: Array<{ id: string; name: string }>; readLevel: Rank }) => {
+  const addIssue = (issueData: Omit<Issue, 'id' | 'createdAt' | 'updatedAt' | 'status' | 'cc' | 'readLevel'> & { cc?: Array<{ id: string; name: string }>; readLevel: Rank }, issueId: string) => {
     const newIssue: Issue = {
       ...issueData,
-      id: Date.now().toString(),
+      id: issueId,
       status: IssueStatus.PENDING,
       cc: issueData.cc || [],
       readLevel: issueData.readLevel,
@@ -271,7 +277,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
         type: 'TICKET_CREATED',
         title: '새로운 이슈가 생성되었습니다',
         message: `${issueData.reporterName}님이 "${newIssue.title}" 이슈를 생성했습니다.`,
-        issueId: newIssue.id,
+        issueId,
         issueTitle: newIssue.title,
         userId
       });
@@ -501,19 +507,33 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
   };
 
   const createSseCallback = (currentUser: User) => (data: unknown) => {
-    const p = data as { notificationTitle?: string; message?: string; issueTitle?: string; notificationSid?: string };
+    const p = data as {
+      notificationSid?: number;
+      notificationTitle?: string;
+      message?: string;
+      timestamp?: string;
+      description?: string;
+      issueTitle?: string;
+      issueSid?: number;
+    };
     if (p?.notificationTitle || p?.message) {
+      const issueId = p.issueSid != null ? String(p.issueSid) : undefined;
       addNotification({
         type: 'TICKET_CREATED',
         title: p.notificationTitle ?? '알림',
         message: p.message ?? '',
-        issueId: p.notificationSid,
+        issueId,
+        issueSid: p.issueSid,
         issueTitle: p.issueTitle,
         userId: currentUser.id,
       });
       const toastMsg = p.message ?? p.notificationTitle ?? '알림';
       toast.info(toastMsg, { position: 'bottom-right' });
       invalidateOnStatusChange(queryClient);
+      if (issueId) {
+        queryClient.invalidateQueries({ queryKey: ['issue', 'detail', issueId] });
+        queryClient.refetchQueries({ queryKey: ['issue', 'detail', issueId] });
+      }
     }
   };
 
@@ -636,6 +656,8 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
         addNotification,
         markNotificationAsRead,
         markAllNotificationsAsRead,
+        openIssueId,
+        setOpenIssueId,
         updateUserLinkedEmail,
         updatePassword
       }}

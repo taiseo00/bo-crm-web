@@ -274,6 +274,7 @@ export interface Notification {
   title: string;
   message: string;
   issueId?: string;
+  issueSid?: number;
   issueTitle?: string;
   userId: string; // 알림을 받을 사용자 ID
   read: boolean;

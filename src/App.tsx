@@ -2,17 +2,17 @@ import React, { useState } from 'react';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { AppProvider } from './context/AppContext';
+import { AppProvider, useApp } from './context/AppContext';
 import { ReactQueryProvider } from './providers/ReactQueryProvider';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
+import IssueDetailModal from './components/IssueDetailModal';
 import LoginPage from './pages/LoginPage';
 import Dashboard from './pages/Dashboard';
 import IssueList from './pages/IssueList';
 import MeetingAgendas from './pages/MeetingAgendas';
 import Internalizations from './pages/Internalizations';
 import NotFound from './pages/NotFound';
-import { useApp } from './context/AppContext';
 
 // 보호된 라우트 컴포넌트
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -28,6 +28,7 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
 // 메인 레이아웃 컴포넌트
 const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { openIssueId, setOpenIssueId } = useApp();
 
   const getPageTitle = () => {
     const path = window.location.pathname.replace('/cms', '') || '/dashboard';
@@ -47,6 +48,12 @@ const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
         <Header title={getPageTitle()} onMenuClick={() => setSidebarOpen(true)} />
         <main className="pt-14 md:pt-16">{children}</main>
       </div>
+      {/* 전역 이슈 상세 모달 (알림 클릭 시 등) */}
+      <IssueDetailModal
+        issueId={openIssueId}
+        isOpen={!!openIssueId}
+        onClose={() => setOpenIssueId(null)}
+      />
     </div>
   );
 };

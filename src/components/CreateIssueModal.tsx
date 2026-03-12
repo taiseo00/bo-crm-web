@@ -193,14 +193,19 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
       isClosingBySubmitRef.current = true;
       onClose(); // 즉시 모달 닫기
       await invalidateOnStatusChange(queryClient, savedSid != null ? String(savedSid) : undefined);
-      addIssue({
-        ...formData,
-        reporterId: user.id,
-        reporterName: user.name || '',
-        cc: selectedCC,
-        readLevel: Rank.SAWON,
-        relatedIssues: selectedRelatedIssues.length > 0 ? selectedRelatedIssues : undefined
-      });
+      if (savedSid != null) {
+        addIssue(
+          {
+            ...formData,
+            reporterId: user.id,
+            reporterName: user.name || '',
+            cc: selectedCC,
+            readLevel: Rank.SAWON,
+            relatedIssues: selectedRelatedIssues.length > 0 ? selectedRelatedIssues : undefined
+          },
+          String(savedSid)
+        );
+      }
     } catch (err: unknown) {
       setIsSubmitting(false);
       const res = (err as { response?: { data?: Record<string, unknown> } })?.response?.data;
