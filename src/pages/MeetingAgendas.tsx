@@ -467,6 +467,19 @@ const MeetingAgendas: React.FC = () => {
     enabled: !!selectedTicket?.id,
   });
 
+  const { data: categoriesData } = useQuery({
+    queryKey: ['issues', 'categories'],
+    queryFn: async () => {
+      const res = await issuesApi.getCategories();
+      return parseArray<{ code: number; name: string }>(res?.data ?? []);
+    },
+  });
+  const categoryNameMap = useMemo(() => {
+    const map = new Map<number, string>();
+    (categoriesData ?? []).forEach((c) => map.set(c.code, c.name));
+    return map;
+  }, [categoriesData]);
+
   /** API 응답의 첨부파일을 { id, name, url? } 형식으로 정규화 */
   const normalizeAttachments = (raw: Record<string, unknown> | null | undefined): Array<{ id: string; name: string; url?: string }> => {
     if (!raw || typeof raw !== 'object') return [];
@@ -505,9 +518,13 @@ const MeetingAgendas: React.FC = () => {
     const attachments = detailAttachments?.length ? detailAttachments : selectedTicket.attachments;
     const rawRelated = raw?.relatedIssues ?? selectedTicket.relatedIssues;
     const relatedIssues = Array.isArray(rawRelated) ? normalizeRelatedIssues(rawRelated) : [];
-    const category = raw?.category != null ? String(raw.category) : selectedTicket.category;
+    const rawCategory = raw?.category != null ? String(raw.category) : selectedTicket.category;
+    const category =
+      rawCategory != null && rawCategory !== ''
+        ? (categoryNameMap.get(Number(rawCategory)) ?? rawCategory)
+        : rawCategory;
     return { ...selectedTicket, attachments, relatedIssues, category };
-  }, [selectedTicket, selectedIssueDetail]);
+  }, [selectedTicket, selectedIssueDetail, categoryNameMap]);
 
   // 좁은 화면( md 미만 ) 여부 — 좁을 땐 목록부터 보이도록 자동 선택 안 함
   const [isNarrowViewport, setIsNarrowViewport] = useState(
