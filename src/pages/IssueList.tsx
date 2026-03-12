@@ -291,7 +291,7 @@ const IssueList: React.FC = () => {
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-2">상태</label>
                 <div className="flex flex-wrap gap-2">
-                  {['all', 'PENDING', 'IN_PROGRESS', 'MEETING', 'RESOLVED', 'reopened'].map((status) => (
+                  {['all', 'PENDING', 'IN_PROGRESS', 'MEETING', 'reopened'].map((status) => (
                     <button
                       key={status}
                       onClick={() => setFilterStatus(status)}

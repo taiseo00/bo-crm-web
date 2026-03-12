@@ -1552,7 +1552,8 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
               회의 안건 등록
             </DialogTitle>
             <DialogDescription>
-              이 이슈을 회의 안건으로 등록합니다. 해당 이슈가 회의 안건으로 상정된 사유을 추가할 수 있습니다.
+              <p>이 이슈을 회의 안건으로 등록합니다.</p>
+              <p>해당 이슈가 회의 안건으로 상정된 사유을 추가할 수 있습니다.</p>
             </DialogDescription>
           </DialogHeader>
           <div className="py-4">
