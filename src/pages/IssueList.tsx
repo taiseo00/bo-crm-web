@@ -4,7 +4,7 @@ import { useApp } from '../context/AppContext';
 import { IssueStatus, Priority, statusCodeToStatus, getIssueStatusLabel, type Issue } from '../types';
 import { issuesApi, parseArray } from '../api';
 import { useUserNames } from '../hooks/useUserNames';
-import { Search, Plus, User as UserIcon, Calendar, AlertCircle, Filter, X, SlidersHorizontal, ChevronDown, ChevronUp } from 'lucide-react';
+import { Search, Plus, User as UserIcon, Calendar, AlertCircle, Filter, X, ChevronDown, ChevronUp } from 'lucide-react';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -24,10 +24,6 @@ const IssueList: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterPriority, setFilterPriority] = useState<string>('all');
-  const [filterCategory, setFilterCategory] = useState<string>('all');
-  const [sortBy, setSortBy] = useState<'date' | 'priority' | 'title'>('date');
-  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
-  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
 
   // API: 이슈 목록 (검색어 있으면 검색 API)
@@ -91,9 +87,6 @@ const IssueList: React.FC = () => {
       // 우선순위 필터
       const matchesPriority = filterPriority === 'all' || issue.priority === filterPriority;
 
-      // 카테고리 필터
-      const matchesCategory = filterCategory === 'all' || issue.category === filterCategory;
-
       // 권한 체크 (총괄 관리자는 모든 이슈 확인 가능, 그 외는 생성자/참조자만)
       // API는 userId 사용, user.id/user.username 둘 다 비교
       const canView = user && (
@@ -103,23 +96,12 @@ const IssueList: React.FC = () => {
         issue.cc?.some(ccUser => ccUser.id === user.id || ccUser.id === user.username)
       );
 
-      return matchesSearch && matchesStatus && matchesPriority && matchesCategory && canView;
+      return matchesSearch && matchesStatus && matchesPriority && canView;
     })
     .sort((a, b) => {
-      let comparison = 0;
-      
-      if (sortBy === 'date') {
-        const dateA = new Date(a.createdAt).getTime();
-        const dateB = new Date(b.createdAt).getTime();
-        comparison = dateA - dateB;
-      } else if (sortBy === 'priority') {
-        const priorityOrder = { URGENT: 4, HIGH: 3, MEDIUM: 2, LOW: 1 };
-        comparison = (priorityOrder[a.priority] || 0) - (priorityOrder[b.priority] || 0);
-      } else if (sortBy === 'title') {
-        comparison = a.title.localeCompare(b.title, 'ko');
-      }
-      
-      return sortOrder === 'asc' ? comparison : -comparison;
+      const dateA = new Date(a.createdAt).getTime();
+      const dateB = new Date(b.createdAt).getTime();
+      return dateB - dateA; // 등록일 내림차순
     });
 
   const getStatusColor = (status: IssueStatus | number) => {
@@ -181,21 +163,14 @@ const IssueList: React.FC = () => {
     setSearchTerm('');
     setFilterStatus('all');
     setFilterPriority('all');
-    setFilterCategory('all');
-    setSortBy('date');
-    setSortOrder('desc');
   };
 
   // 활성 필터 개수 계산
   const activeFilterCount = [
     filterStatus !== 'all',
     filterPriority !== 'all',
-    filterCategory !== 'all',
     searchTerm !== ''
   ].filter(Boolean).length;
-
-  // 고유 카테고리 목록
-  const categories = Array.from(new Set(issues.map(i => i.category).filter(Boolean))).sort();
 
   return (
     <motion.div
@@ -331,90 +306,6 @@ const IssueList: React.FC = () => {
               </div>
             </div>
 
-            {/* 고급 필터 섹션 */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between pb-2 border-b border-gray-200">
-                <div className="flex items-center space-x-2">
-                  <SlidersHorizontal className="w-4 h-4 text-gray-600" />
-                  <span className="text-sm font-semibold text-gray-700">고급 필터</span>
-                </div>
-                <button
-                  onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                    showAdvancedFilters
-                      ? 'bg-water-blue-600 text-white'
-                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                  }`}
-                >
-                  {showAdvancedFilters ? '숨기기' : '보이기'}
-                  {activeFilterCount > 0 && !showAdvancedFilters && (
-                    <span className="ml-1.5 px-1.5 py-0.5 bg-white/20 rounded-full text-xs">
-                      {activeFilterCount}
-                    </span>
-                  )}
-                </button>
-              </div>
-
-              {/* 고급 필터 내용 (카테고리, 정렬) */}
-              <AnimatePresence>
-                {showAdvancedFilters && (
-                  <motion.div
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: 'auto' }}
-                    exit={{ opacity: 0, height: 0 }}
-                    transition={{ duration: 0.3 }}
-                    className="space-y-4 pt-2"
-                  >
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {/* 카테고리 필터 */}
-                    <div className="bg-gray-50 p-4 rounded-lg border border-gray-200">
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        카테고리
-                      </label>
-                      <select
-                        value={filterCategory}
-                        onChange={(e) => setFilterCategory(e.target.value)}
-                        className="w-full px-4 py-2.5 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-water-blue-500 focus:border-water-blue-500 outline-none bg-white text-sm"
-                      >
-                        <option value="all">전체 카테고리</option>
-                        {categories.map((category) => (
-                          <option key={category} value={category}>
-                            {category}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {/* 정렬 옵션 */}
-                    <div className="bg-gray-50 p-4 rounded-lg border border-gray-200">
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        정렬 기준
-                      </label>
-                      <div className="flex gap-2">
-                        <select
-                          value={sortBy}
-                          onChange={(e) => setSortBy(e.target.value as 'date' | 'priority' | 'title')}
-                          className="flex-1 px-4 py-2.5 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-water-blue-500 focus:border-water-blue-500 outline-none bg-white text-sm"
-                        >
-                          <option value="date">등록일</option>
-                          <option value="priority">우선순위</option>
-                          <option value="title">제목</option>
-                        </select>
-                        <button
-                          onClick={() => setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')}
-                          className="px-4 py-2.5 border-2 border-gray-300 rounded-lg hover:bg-gray-50 transition-colors text-sm font-medium bg-white"
-                          title={sortOrder === 'asc' ? '오름차순' : '내림차순'}
-                        >
-                          {sortOrder === 'asc' ? '↑' : '↓'}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-
             {/* 필터 초기화 및 활성 필터 표시 */}
             <div className="flex flex-col gap-2 pt-2 border-t border-gray-200">
               {activeFilterCount > 0 && (
@@ -448,18 +339,6 @@ const IssueList: React.FC = () => {
                         <span className="font-semibold">{getPriorityText(filterPriority as Priority)}</span>
                         <button
                           onClick={() => setFilterPriority('all')}
-                          className="ml-1 hover:text-water-blue-900"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </span>
-                    )}
-                    {filterCategory !== 'all' && (
-                      <span className="px-2.5 py-1 bg-water-blue-100 text-water-blue-700 rounded-md text-xs font-medium flex items-center space-x-1">
-                        <span>카테고리:</span>
-                        <span className="font-semibold">{filterCategory}</span>
-                        <button
-                          onClick={() => setFilterCategory('all')}
                           className="ml-1 hover:text-water-blue-900"
                         >
                           <X className="w-3 h-3" />
