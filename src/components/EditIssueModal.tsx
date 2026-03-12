@@ -9,6 +9,7 @@ import { useUserNames } from '../hooks/useUserNames';
 import { Save, X, Upload, Link as LinkIcon, Paperclip, File, Download, Trash2 } from 'lucide-react';
 import { AssigneeAssignment } from './AssigneeAssignment';
 import RelatedIssuesModal from './RelatedIssuesModal';
+import EditorWithFallback from './EditorWithFallback';
 import {
   Dialog,
   DialogContent,
@@ -283,22 +284,20 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
               {errors.title && <p className="text-red-500 text-sm mt-1">{errors.title}</p>}
             </div>
 
-            {/* 설명 */}
+            {/* 설명 - 네이버 카페 스타일 Markdown 에디터 */}
             <div>
-              <label htmlFor="description" className="block text-sm font-semibold text-gray-700 mb-2">
+              <label className="block text-sm font-semibold text-gray-700 mb-2">
                 설명 <span className="text-red-500">*</span>
               </label>
-              <textarea
-                id="description"
-                name="description"
-                value={formData.description}
-                onChange={handleInputChange}
-                placeholder="이슈에 대한 자세한 설명을 입력하세요"
-                rows={6}
-                className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-water-blue-500 focus:border-transparent outline-none transition-all resize-none ${
-                  errors.description ? 'border-red-500' : 'border-gray-300'
-                }`}
-              />
+              <div className={errors.description ? 'ring-2 ring-red-500 rounded-lg' : ''}>
+                <EditorWithFallback
+                  key={issueId}
+                  value={formData.description}
+                  onChange={(v) => setFormData((prev) => ({ ...prev, description: v }))}
+                  placeholder="내용을 입력하세요."
+                  height="480px"
+                />
+              </div>
               {errors.description && <p className="text-red-500 text-sm mt-1">{errors.description}</p>}
             </div>
 
@@ -496,7 +495,7 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
               ticketId={issueId}
               currentAssignee={null}
               currentCC={selectedCC}
-              onAssignmentChange={(assignee, cc) => {
+              onAssignmentChange={(_assignee, cc) => {
                 setSelectedCC(cc);
               }}
               isOpen={isAssigneeModalOpen}
