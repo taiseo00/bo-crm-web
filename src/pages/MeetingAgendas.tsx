@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApp } from '../context/AppContext';
 import { meetingsApi, issuesApi, filesApi, parseArray } from '../api';
@@ -20,6 +21,7 @@ import {
   DialogTitle,
 } from '../components/ui/dialog';
 import IssueDetailModal from '../components/IssueDetailModal';
+import DescriptionRenderer from '../components/DescriptionRenderer';
 
 // 리스트 아이템 컴포넌트
 const AgendaListItem: React.FC<{
@@ -63,6 +65,7 @@ const DetailView: React.FC<{
   getPriorityText: (priority: Priority) => string;
   index: number;
 }> = ({ ticket, agenda, onComplete, onViewDetail, getPriorityColor, getPriorityText }) => {
+  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
   const daysSinceCreation = getDaysSinceCreation(new Date(ticket.createdAt));
 
   return (
@@ -113,7 +116,45 @@ const DetailView: React.FC<{
       <div className="mb-4 md:mb-5">
         <h3 className="text-xs md:text-sm font-semibold text-gray-700 mb-2">설명</h3>
         <div className="bg-white rounded-lg p-3 md:p-4 border border-gray-200">
-          <p className="text-xs md:text-sm text-gray-700 leading-relaxed whitespace-pre-wrap">{ticket.description}</p>
+          <div className="text-xs md:text-sm text-gray-700 leading-relaxed [&_.prose]:text-inherit">
+            {ticket.description ? (
+              <DescriptionRenderer
+                content={ticket.description}
+                compact
+                onImageClick={setImagePreviewUrl}
+              />
+            ) : (
+              <p className="text-gray-500">설명이 없습니다.</p>
+            )}
+          </div>
+          {imagePreviewUrl &&
+            typeof document !== 'undefined' &&
+            createPortal(
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className="fixed inset-0 z-[10100] flex items-center justify-center bg-black/80 p-4"
+                onClick={() => setImagePreviewUrl(null)}
+              >
+                <button
+                  type="button"
+                  className="absolute top-4 right-4 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
+                  onClick={() => setImagePreviewUrl(null)}
+                  aria-label="닫기"
+                >
+                  <X className="w-6 h-6" />
+                </button>
+                <motion.img
+                  initial={{ scale: 0.9, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  src={imagePreviewUrl}
+                  alt="원본 이미지"
+                  className="max-h-[90vh] max-w-[90vw] w-auto h-auto object-contain rounded-lg shadow-2xl"
+                  onClick={(e) => e.stopPropagation()}
+                />
+              </motion.div>,
+              document.body
+            )}
         </div>
       </div>
 

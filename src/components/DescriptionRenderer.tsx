@@ -36,10 +36,14 @@ const sanitizeHtml = (html: string): string => {
 interface DescriptionRendererProps {
   content: string;
   onImageClick?: (src: string) => void;
+  /** true: 회의 안건 등 작은 공간용 (이미지 max 280px) */
+  compact?: boolean;
 }
 
-const DescriptionRenderer: React.FC<DescriptionRendererProps> = ({ content, onImageClick }) => {
+const DescriptionRenderer: React.FC<DescriptionRendererProps> = ({ content, onImageClick, compact = false }) => {
   if (!content?.trim()) return null;
+
+  const imgMaxWClass = compact ? '[&_img]:max-w-[280px]' : '[&_img]:max-w-[400px]';
 
   if (isHtmlContent(content)) {
     const sanitized = sanitizeHtml(content);
@@ -60,7 +64,7 @@ const DescriptionRenderer: React.FC<DescriptionRendererProps> = ({ content, onIm
           }
         `}</style>
       <div
-        className="prose prose-sm max-w-none description-html-content [&_p]:mb-2 [&_p:last-child]:mb-0 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_h1]:text-xl [&_h2]:text-lg [&_h3]:text-base [&_pre]:bg-gray-100 [&_pre]:p-3 [&_pre]:rounded [&_code]:bg-gray-100 [&_code]:px-1 [&_code]:rounded [&_img]:rounded-lg [&_img]:border [&_img]:border-gray-200 [&_img]:my-2 [&_img]:cursor-pointer [&_img]:max-w-[400px]"
+        className={`prose prose-sm max-w-none description-html-content [&_p]:mb-2 [&_p:last-child]:mb-0 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_h1]:text-xl [&_h2]:text-lg [&_h3]:text-base [&_pre]:bg-gray-100 [&_pre]:p-3 [&_pre]:rounded [&_code]:bg-gray-100 [&_code]:px-1 [&_code]:rounded [&_img]:rounded-lg [&_img]:border [&_img]:border-gray-200 [&_img]:my-2 [&_img]:cursor-pointer ${imgMaxWClass}`}
         dangerouslySetInnerHTML={{ __html: sanitized }}
         onClick={(e) => {
           const target = e.target as HTMLElement;
@@ -79,7 +83,7 @@ const DescriptionRenderer: React.FC<DescriptionRendererProps> = ({ content, onIm
       components={{
         img: ({ src, alt, ...props }) => (
           <span
-            className="inline-block max-w-[400px] cursor-pointer group"
+            className={`inline-block ${compact ? 'max-w-[280px]' : 'max-w-[400px]'} cursor-pointer group`}
             onClick={() => src && onImageClick?.(src)}
           >
             <img
