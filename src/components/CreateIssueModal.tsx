@@ -236,7 +236,7 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open && isSubmitting) return; if (!open) handleCancel(); }}>
       <DialogContent
-        className="max-w-[90vw] md:max-w-5xl max-h-[90vh] md:max-h-[90vh] overflow-y-auto z-[10005] mx-2 md:mx-auto"
+        className="max-w-[95vw] md:max-w-5xl max-h-[95vh] md:max-h-[90vh] overflow-y-auto z-[10005] mx-2 md:mx-auto"
         overlayOpacity={0.5}
         preventCloseRef={filePickerOpenRef}
       >
@@ -293,7 +293,6 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
               {errors.title && <p className="text-red-500 text-sm mt-1">{errors.title}</p>}
             </div>
 
-            {/* 설명 - 네이버 카페 스타일 Markdown 에디터 */}
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">
                 설명 <span className="text-red-500">*</span>
@@ -303,7 +302,7 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
                   value={formData.description}
                   onChange={(v) => setFormData((prev) => ({ ...prev, description: v }))}
                   placeholder="내용을 입력하세요."
-                  height="240px"
+                  height="480px"
                   disabled={isSubmitting}
                 />
               </div>
