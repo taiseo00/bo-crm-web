@@ -21,7 +21,8 @@ import {
   RotateCcw,
   RotateCw,
   Ticket,
-  ArrowBigRightDash
+  ArrowBigRightDash,
+  X
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
@@ -38,6 +39,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Keyboard, Mousewheel } from 'swiper/modules';
+import DescriptionRenderer from './DescriptionRenderer';
 
 interface IssueDetailModalProps {
   issueId: string | null;
@@ -52,6 +54,8 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
   // 모달 스택 관리 (이전 이슈 ID들의 히스토리)
   const [modalStack, setModalStack] = useState<string[]>([]);
   const [currentIssueId, setCurrentIssueId] = useState<string | null>(issueId);
+  // 설명 본문 이미지 클릭 시 원본 크기 미리보기
+  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
 
   // issueId가 변경되면 currentIssueId 업데이트
   useEffect(() => {
@@ -60,6 +64,21 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
       setModalStack([]); // 새로운 모달이 열릴 때 스택 초기화
     }
   }, [issueId]);
+
+  // 모달 닫힐 때 이미지 미리보기도 닫기
+  useEffect(() => {
+    if (!isOpen) setImagePreviewUrl(null);
+  }, [isOpen]);
+
+  // 이미지 미리보기 열렸을 때 ESC 키로 닫기
+  useEffect(() => {
+    if (!imagePreviewUrl) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setImagePreviewUrl(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [imagePreviewUrl]);
 
   // API: 카테고리 조회 (code → name 매핑용)
   const { data: categoriesData } = useQuery({
@@ -891,9 +910,44 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                 {/* 설명 */}
                 <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
                   <h3 className="text-lg font-semibold text-gray-800 mb-4">설명</h3>
-                  <div className="prose prose-sm max-w-none text-gray-700 whitespace-pre-line">
-                    {issue.description}
+                  <div className="text-gray-700">
+                    {issue.description ? (
+                      <DescriptionRenderer
+                        content={issue.description}
+                        onImageClick={setImagePreviewUrl}
+                      />
+                    ) : (
+                      <p className="text-gray-500">설명이 없습니다.</p>
+                    )}
                   </div>
+                  {/* 이미지 원본 크기 미리보기 모달 - body에 포털 */}
+                  {imagePreviewUrl &&
+                    createPortal(
+                      <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        className="fixed inset-0 z-[10100] flex items-center justify-center bg-black/80 p-4"
+                        onClick={() => setImagePreviewUrl(null)}
+                      >
+                        <button
+                          type="button"
+                          className="absolute top-4 right-4 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
+                          onClick={() => setImagePreviewUrl(null)}
+                          aria-label="닫기"
+                        >
+                          <X className="w-6 h-6" />
+                        </button>
+                        <motion.img
+                          initial={{ scale: 0.9, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          src={imagePreviewUrl}
+                          alt="원본 이미지"
+                          className="max-h-[90vh] max-w-[90vw] w-auto h-auto object-contain rounded-lg shadow-2xl"
+                          onClick={(e) => e.stopPropagation()}
+                        />
+                      </motion.div>,
+                      document.body
+                    )}
                 </div>
 
                 {/* 첨부파일 */}
