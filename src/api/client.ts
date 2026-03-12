@@ -7,8 +7,9 @@
 
 import axios from 'axios';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/';
-const GATEWAY_BASE = import.meta.env.VITE_GATEWAY_BASE_URL ?? '/gateway/';
+// baseURL 끝에 / 보장 → baseURL + 'files/upload' = /api/files/upload (슬래시 누락 방지)
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '/api/').replace(/\/?$/, '/');
+const GATEWAY_BASE = (import.meta.env.VITE_GATEWAY_BASE_URL ?? '/gateway/').replace(/\/?$/, '/');
 
 function createClient(baseURL: string) {
   const client = axios.create({
@@ -21,8 +22,9 @@ function createClient(baseURL: string) {
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    // FormData 전송 시 Content-Type 제거 → 브라우저가 multipart/form-data; boundary=... 자동 설정
     if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
-      delete config.headers['Content-Type'];
+      config.headers['Content-Type'] = undefined as unknown as string;
     }
     if (import.meta.env.DEV) {
       console.log('[HTTP 요청]', config.method?.toUpperCase(), (config.baseURL ?? '') + (config.url ?? ''), config.params ?? '');
