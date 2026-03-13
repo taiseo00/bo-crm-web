@@ -63,9 +63,9 @@ function App() {
     <>
     <ToastContainer position="bottom-right" autoClose={5000} hideProgressBar={false} newestOnTop style={{ zIndex: 99999 }} />
     <ReactQueryProvider>
-      <Router basename="/cms">
-          <AppProvider>
-            <Routes>
+      <AppProvider>
+        <Router basename="/cms">
+          <Routes>
               {/* 로그인 페이지 */}
               <Route path="/login" element={<LoginPage />} />
 
@@ -128,9 +128,9 @@ function App() {
 
               {/* 404 처리 - 인증 여부와 관계없이 표시 */}
               <Route path="*" element={<NotFound />} />
-            </Routes>
-          </AppProvider>
-      </Router>
+          </Routes>
+        </Router>
+      </AppProvider>
     </ReactQueryProvider>
     </>
   );

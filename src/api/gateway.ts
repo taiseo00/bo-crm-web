@@ -15,20 +15,20 @@ export const gatewayApi = {
 
   /** I006_IFD_004 - 유저 이메일 연동 */
   updateUser: (userSid: number | string, data: Record<string, unknown>) =>
-    gatewayClient.put(`sis-api-op/user/${userSid}/update`, data),
+    gatewayClient.put(`bo-sscm-service/user/${userSid}/update`, data),
 
   /** I006_IFD_006 - 비밀번호 수정 */
   updatePassword: (userSid: number | string, data: { userPassword: string }) =>
-    gatewayClient.put(`sis-api-op/user/${userSid}/password-update`, data),
+    gatewayClient.put(`bo-sscm-service/user/${userSid}/password-update`, data),
 
   /** I007_IFD_002 - 유저 추가 */
   addUser: (userSid: number | string, data: Record<string, unknown>) =>
-    gatewayClient.post(`sis-api-op/user/${userSid}/add`, data),
+    gatewayClient.post(`bo-sscm-service/user/${userSid}/add`, data),
 
   /** I007_IFD_003 - 유저 삭제 */
-  deleteUser: (userSid: number | string) => gatewayClient.delete(`sis-api-op/user/${userSid}/delete`),
+  deleteUser: (userSid: number | string) => gatewayClient.delete(`bo-sscm-service/user/${userSid}/delete`),
 
   /** I007_IFD_004 - 유저 수정 */
   patchUser: (userSid: number | string, data: Record<string, unknown>) =>
-    gatewayClient.patch(`sis-api-op/user/${userSid}/update`, data),
+    gatewayClient.patch(`bo-sscm-service/user/${userSid}/update`, data),
 };

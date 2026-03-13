@@ -284,7 +284,6 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
               {errors.title && <p className="text-red-500 text-sm mt-1">{errors.title}</p>}
             </div>
 
-            {/* 설명 - 네이버 카페 스타일 Markdown 에디터 */}
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">
                 설명 <span className="text-red-500">*</span>

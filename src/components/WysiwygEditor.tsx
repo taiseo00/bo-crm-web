@@ -1,6 +1,5 @@
 /**
  * Toast UI Editor 기반 WYSIWYG 에디터
- * 네이버 카페 스타일 - 입력 즉시 서식 적용
  */
 import React, { useRef, useEffect, useCallback } from 'react';
 import { Editor } from '@toast-ui/react-editor';

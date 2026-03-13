@@ -100,24 +100,33 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     }
   }, []);
 
-  // 로그인 유지 시 user/list에서 roleDisplay 갱신 (localStorage 복원 사용자는 roleDisplay 없음)
+  // 로그인 유지 시 user/list에서 roleDisplay, userSid 갱신 (sessionStorage 복원 사용자는 누락될 수 있음)
   useEffect(() => {
-    if (!user?.id || user.roleDisplay) return;
+    if (!user?.id) return;
+    const needsRefresh = !user.roleDisplay || user.userSid == null;
+    if (!needsRefresh) return;
     gatewayApi.getUserByUserId(user.id)
       .then((res) => {
-        const found = parseOne<{ userId?: string; role?: string }>(res.data);
-        if (found?.role) {
-          const apiRole = String(found.role).trim();
+        if (import.meta.env.DEV) console.log('[user/list] getUserByUserId 응답 raw:', res.data);
+        const found = parseOne<{ userId?: string; role?: string; userSid?: number; sid?: number; id?: number }>(res.data);
+        if (import.meta.env.DEV) console.log('[user/list] parseOne 결과:', found);
+        if (found) {
+          const apiRole = found.role ? String(found.role).trim() : undefined;
+          const sid = found.userSid ?? found.sid ?? found.id;
           setUser((prev) => {
             if (!prev) return null;
-            const updated = { ...prev, roleDisplay: apiRole };
+            const updated = {
+              ...prev,
+              ...(apiRole && { roleDisplay: apiRole }),
+              ...(sid != null && { userSid: sid }),
+            };
             sessionStorage.setItem('user', JSON.stringify(updated));
             return updated;
           });
         }
       })
       .catch(() => {});
-  }, [user?.id, user?.roleDisplay]);
+  }, [user?.id, user?.roleDisplay, user?.userSid]);
 
   // 일주일 지난 이슈를 자동으로 회의 안건으로 이동
   useEffect(() => {
@@ -215,7 +224,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
 
       try {
         const userRes = await gatewayApi.getUserByUserId(username);
-        const found = parseOne<{ userSid?: number; userId?: string; userName?: string; company?: string; position?: string; email?: string; role?: string; phoneNumber?: string }>(userRes.data);
+        const found = parseOne<{ userSid?: number; sid?: number; userId?: string; userName?: string; company?: string; position?: string; email?: string; role?: string; phoneNumber?: string }>(userRes.data);
         if (found && String(found.userId ?? '').trim() === (username ?? '').trim()) {
           const roleMap: Record<string, User['role']> = { 작업자: 'user', 관리자: 'admin', 총괄관리자: 'super_admin', '최고 관리자': 'super_admin', 게스트: 'guest' };
           const rankMap: Record<string, User['rank']> = { 사원: 'SAWON', 주임: 'JUIM', 대리: 'DAERI', 과장: 'GWAJANG', 차장: 'CHAJANG', 부장: 'BUJANG', 상무: 'SANGMU', 이사: 'ISA', 실장: 'SILJANG', 대표: 'DAEPIO' };
@@ -231,7 +240,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
             roleDisplay: apiRole || undefined,
             position: found.position ? String(found.position) : undefined,
             phoneNumber: found.phoneNumber ? String(found.phoneNumber) : undefined,
-            userSid: found.userSid,
+            userSid: found.userSid ?? found.sid,
           };
         }
       } catch {
@@ -587,7 +596,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
       return;
     }
     try {
-      // PUT /gateway/sis-api-op/user/{userSid}/update - 전체 payload 필요
+      // PUT /gateway/bo-sscm-service/user/{userSid}/update - 전체 payload 필요
       const roleMap: Record<User['role'], string> = { super_admin: '최고 관리자', admin: '관리자', user: '작업자', guest: '게스트' };
       await gatewayApi.updateUser(userSid, {
         userName: user.name,
@@ -613,15 +622,39 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     if (!user || user.id !== userId) {
       return { success: false, message: '사용자 정보를 찾을 수 없습니다.' };
     }
-    const userSid = user.userSid;
+    let userSid = user.userSid;
+    console.log('[비밀번호 변경] user:', { id: user.id, userSid: user.userSid, hasUserSid: user.userSid != null });
+
+    if (userSid == null) {
+      console.log('[비밀번호 변경] userSid 없음, getUserByUserId로 재조회 시도');
+      try {
+        const userRes = await gatewayApi.getUserByUserId(user.id);
+        console.log('[비밀번호 변경] getUserByUserId 응답 raw:', userRes.data);
+        const found = parseOne<{ userSid?: number; sid?: number; id?: number }>(userRes.data);
+        console.log('[비밀번호 변경] parseOne 결과:', found);
+        const sid = found?.userSid ?? found?.sid ?? found?.id;
+        if (sid != null) {
+          const updatedUser = { ...user, userSid: sid };
+          setUser(updatedUser);
+          sessionStorage.setItem('user', JSON.stringify(updatedUser));
+          userSid = sid;
+          console.log('[비밀번호 변경] userSid 조회 성공:', userSid);
+        }
+      } catch (e) {
+        console.error('[비밀번호 변경] getUserByUserId 실패:', e);
+      }
+    }
+
     if (userSid == null) {
       return { success: false, message: 'userSid가 없어 비밀번호 변경을 할 수 없습니다.' };
     }
     if (newPassword.length < 6) {
       return { success: false, message: '새 비밀번호는 6자 이상이어야 합니다.' };
     }
+    const requestBody = { userPassword: newPassword };
+    console.log('[비밀번호 변경] 요청 본문:', { requestBody });
     try {
-      await gatewayApi.updatePassword(userSid, { userPassword: newPassword });
+      await gatewayApi.updatePassword(userSid, requestBody);
       return { success: true };
     } catch (err) {
       console.error('[비밀번호 변경] API 호출 실패:', err);

@@ -27,7 +27,12 @@ function createClient(baseURL: string) {
       config.headers['Content-Type'] = undefined as unknown as string;
     }
     if (import.meta.env.DEV) {
-      console.log('[HTTP 요청]', config.method?.toUpperCase(), (config.baseURL ?? '') + (config.url ?? ''), config.params ?? '');
+      const bodyLog = config.data != null
+        ? (typeof config.data === 'object' && 'userPassword' in config.data
+          ? { ...config.data, userPassword: '[REDACTED]' }
+          : config.data)
+        : undefined;
+      console.log('[HTTP 요청]', config.method?.toUpperCase(), (config.baseURL ?? '') + (config.url ?? ''), config.params ?? '', bodyLog ?? '');
     }
     return config;
   });
