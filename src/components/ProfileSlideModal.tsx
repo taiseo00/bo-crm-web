@@ -1,5 +1,5 @@
-import React, { useState, useRef } from 'react';
-import { X, User, Mail, Building, Shield, Camera, Upload, Image as ImageIcon, Link2, Lock } from 'lucide-react';
+import React, { useState } from 'react';
+import { X, User, Mail, Building, Shield, Link2, Lock } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { User as UserType, IssueStatus } from '../types';
 import { RankLabel } from '../types';
@@ -28,24 +28,8 @@ const ProfileSlideModal: React.FC<ProfileSlideModalProps> = ({
   onUpdateLinkedEmail
 }) => {
   const { updatePassword } = useApp();
-  const [showImageUploadModal, setShowImageUploadModal] = useState(false);
   const [showEmailVerificationModal, setShowEmailVerificationModal] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
-  const [isDragging, setIsDragging] = useState(false);
-  const [profileImage, setProfileImage] = useState<string | null>(
-    user ? localStorage.getItem(`profileImage_${user.id}`) : null
-  );
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const modalRef = useRef<HTMLDivElement>(null);
-
-  React.useEffect(() => {
-    if (user) {
-      const savedImage = localStorage.getItem(`profileImage_${user.id}`);
-      setProfileImage(savedImage);
-    } else {
-      setProfileImage(null);
-    }
-  }, [user]);
 
   const getRoleText = (role: string) => {
     switch (role) {
@@ -70,56 +54,6 @@ const ProfileSlideModal: React.FC<ProfileSlideModalProps> = ({
         return 'bg-green-100 text-green-800';
       default:
         return 'bg-gray-100 text-gray-800';
-    }
-  };
-
-  const processFile = (file: File) => {
-    if (file && user) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const imageDataUrl = reader.result as string;
-        setProfileImage(imageDataUrl);
-        localStorage.setItem(`profileImage_${user.id}`, imageDataUrl);
-        setShowImageUploadModal(false);
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      processFile(file);
-    }
-  };
-
-  const handleProfileImageClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setShowImageUploadModal(true);
-  };
-
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(true);
-  };
-
-  const handleDragLeave = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-    const file = e.dataTransfer.files[0];
-    if (file && file.type.startsWith('image/')) {
-      processFile(file);
-    }
-  };
-
-  const handleFileSelect = () => {
-    if (fileInputRef.current) {
-      fileInputRef.current.click();
     }
   };
 
@@ -153,23 +87,8 @@ const ProfileSlideModal: React.FC<ProfileSlideModalProps> = ({
               <div className="px-6 py-4 border-b border-gray-200 bg-gradient-to-r from-water-blue-600 to-water-teal-600 text-white">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-3">
-                    <div
-                      className="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center text-xl font-bold relative overflow-hidden cursor-pointer hover:bg-white/30 transition-colors"
-                      onClick={handleProfileImageClick}
-                      title="프로필 사진 변경"
-                    >
-                      {profileImage ? (
-                        <img
-                          src={profileImage}
-                          alt="프로필"
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        user.name.charAt(0)
-                      )}
-                      <div className="absolute inset-0 bg-black/0 hover:bg-black/30 flex items-center justify-center transition-colors">
-                        <Camera className="w-4 h-4 text-white opacity-0 hover:opacity-100 transition-opacity" />
-                      </div>
+                    <div className="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center text-xl font-bold overflow-hidden">
+                      {user.name.charAt(0)}
                     </div>
                     <div>
                       <h2 className="text-lg font-semibold">{user.name}</h2>
@@ -302,64 +221,6 @@ const ProfileSlideModal: React.FC<ProfileSlideModalProps> = ({
           </>
         )}
       </AnimatePresence>
-
-      {/* 프로필 이미지 업로드 모달 */}
-      {showImageUploadModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[10000]" onClick={() => setShowImageUploadModal(false)}>
-          <div
-            ref={modalRef}
-            className="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 p-6"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-xl font-bold text-gray-800">프로필 사진 변경</h3>
-              <button
-                onClick={() => setShowImageUploadModal(false)}
-                className="p-1 hover:bg-gray-100 rounded-lg transition-colors"
-              >
-                <X className="w-5 h-5 text-gray-600" />
-              </button>
-            </div>
-
-            {/* 드래그 앤 드롭 영역 */}
-            <div
-              className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors cursor-pointer ${
-                isDragging
-                  ? 'border-water-blue-500 bg-water-blue-50'
-                  : 'border-gray-300 bg-gray-50 hover:border-water-blue-400 hover:bg-gray-100'
-              }`}
-              onDragOver={handleDragOver}
-              onDragLeave={handleDragLeave}
-              onDrop={handleDrop}
-              onClick={handleFileSelect}
-            >
-              <div className="flex flex-col items-center space-y-4">
-                <div className="w-16 h-16 bg-water-blue-100 rounded-full flex items-center justify-center">
-                  {isDragging ? (
-                    <Upload className="w-8 h-8 text-water-blue-600" />
-                  ) : (
-                    <ImageIcon className="w-8 h-8 text-water-blue-600" />
-                  )}
-                </div>
-                <div>
-                  <p className="text-base font-semibold text-gray-800 mb-1">
-                    {isDragging ? '여기에 이미지를 놓으세요' : '드래그 앤 드롭 또는 클릭하여 파일 선택'}
-                  </p>
-                  <p className="text-sm text-gray-500">이미지 파일을 선택하거나 여기로 드래그하세요</p>
-                </div>
-              </div>
-            </div>
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              onChange={handleImageUpload}
-              className="hidden"
-            />
-          </div>
-        </div>
-      )}
 
       {/* 이메일 인증 모달 */}
       {user && (
