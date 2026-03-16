@@ -25,3 +25,9 @@ dist-ssr
 
 # .md 추적 차단
 /md
+
+# 환경변수 파일 추적 차단
+.env
+.env.*
+.env.*.local
+!.env.example
