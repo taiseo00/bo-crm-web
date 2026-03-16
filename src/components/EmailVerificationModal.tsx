@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Mail, CheckCircle2, AlertCircle, Loader } from 'lucide-react';
+import { Mail, CheckCircle2, AlertCircle, Loader } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from './ui/dialog';
 
@@ -7,7 +7,7 @@ interface EmailVerificationModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentEmail?: string;
-  /** 등록 완료 버튼 클릭 시 실행 (이메일 입력 후 API 호출로 바로 연동) */
+  /** 등록 완료 버튼 클릭 시 실행 (이메일 입력 후 API 호출로 바로 변경) */
   onSendVerificationEmail?: (email: string) => Promise<void>;
   onVerify: (email: string, verificationCode: string) => Promise<boolean>;
 }
@@ -25,6 +25,25 @@ const EmailVerificationModal: React.FC<EmailVerificationModalProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [isClosing, setIsClosing] = useState(false);
+
+  const CLOSE_DELAY = 200;
+
+  const resetState = () => {
+    setStep('email');
+    setVerificationCode('');
+    setError(null);
+    setSuccess(false);
+    setIsClosing(false);
+  };
+
+  const triggerClose = () => {
+    setIsClosing(true);
+    setTimeout(() => {
+      onClose();
+      resetState();
+    }, CLOSE_DELAY);
+  };
 
   // 사내 메일 도메인 체크 (mailplug 또는 ksmartpia.co.kr)
   const isValidCompanyEmail = (email: string) => {
@@ -42,7 +61,7 @@ const EmailVerificationModal: React.FC<EmailVerificationModalProps> = ({
     }
 
     if (!isValidCompanyEmail(email)) {
-      setError('사내 메일(@ksmartpia.com)만 연동 가능합니다.');
+      setError('사내 메일(@ksmartpia.com)만 변경 가능합니다.');
       return;
     }
 
@@ -52,35 +71,23 @@ const EmailVerificationModal: React.FC<EmailVerificationModalProps> = ({
       if (onSendVerificationEmail) {
         await onSendVerificationEmail(email);
       }
-      // [임시] 코드 입력 단계 비활성화 - onSendVerificationEmail 성공 시 바로 연동 완료
+      // [임시] 코드 입력 단계 비활성화 - onSendVerificationEmail 성공 시 바로 변경 완료
       if (onSendVerificationEmail) {
         setStep('verify');
         setSuccess(true);
-        setTimeout(() => {
-          onClose();
-          setStep('email');
-          setVerificationCode('');
-          setError(null);
-          setSuccess(false);
-        }, 1500);
+        setTimeout(() => triggerClose(), 1500);
       } else {
         const result = await onVerify(email, '000000');
         if (result) {
           setStep('verify');
           setSuccess(true);
-          setTimeout(() => {
-            onClose();
-            setStep('email');
-            setVerificationCode('');
-            setError(null);
-            setSuccess(false);
-          }, 1500);
+          setTimeout(() => triggerClose(), 1500);
         } else {
-          setError('이메일 연동에 실패했습니다. 다시 시도해주세요.');
+          setError('이메일 변경에 실패했습니다. 다시 시도해주세요.');
         }
       }
     } catch (err) {
-      setError('이메일 연동에 실패했습니다. 다시 시도해주세요.');
+      setError('이메일 변경에 실패했습니다. 다시 시도해주세요.');
     } finally {
       setIsLoading(false);
     }
@@ -102,19 +109,12 @@ const EmailVerificationModal: React.FC<EmailVerificationModalProps> = ({
 
     setIsLoading(true);
     try {
-      // TODO: 백엔드 API 호출 - 인증 코드 검증 및 이메일 연동
+        // TODO: 백엔드 API 호출 - 인증 코드 검증 및 이메일 변경
       const result = await onVerify(email, verificationCode);
       
       if (result) {
         setSuccess(true);
-        setTimeout(() => {
-          onClose();
-          // 상태 초기화
-          setStep('email');
-          setVerificationCode('');
-          setError(null);
-          setSuccess(false);
-        }, 1500);
+        setTimeout(() => triggerClose(), 1500);
       } else {
         setError('인증 코드가 올바르지 않습니다. 다시 확인해주세요.');
       }
@@ -126,26 +126,20 @@ const EmailVerificationModal: React.FC<EmailVerificationModalProps> = ({
   };
 
   const handleClose = () => {
-    if (!isLoading) {
-      onClose();
-      // 상태 초기화
-      setStep('email');
-      setVerificationCode('');
-      setError(null);
-      setSuccess(false);
-    }
+    if (!isLoading) triggerClose();
   };
 
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-[500px]">
+      <DialogContent className="sm:max-w-[500px]" isClosing={isClosing}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Mail className="w-5 h-5 text-water-blue-600" />
-            이메일 연동
+            이메일 변경
           </DialogTitle>
           <DialogDescription>
-            사내 메일을 연동하여 알림을 받을 수 있습니다.
+            사내 메일 주소를 변경할 수 있습니다.
+            <p className="text-sm text-gray-600 mt-1">해당 이메일은 이슈 등록 시 알림 이메일 전송에 사용됩니다.</p>
           </DialogDescription>
         </DialogHeader>
 
@@ -207,12 +201,12 @@ const EmailVerificationModal: React.FC<EmailVerificationModalProps> = ({
                   {isLoading ? (
                     <>
                       <Loader className="w-4 h-4 animate-spin" />
-                      <span>등록 중...</span>
+                      <span>변경 중...</span>
                     </>
                   ) : (
                     <>
                       <CheckCircle2 className="w-4 h-4" />
-                      <span>등록 완료</span>
+                      <span>변경</span>
                     </>
                   )}
                 </button>
@@ -234,7 +228,7 @@ const EmailVerificationModal: React.FC<EmailVerificationModalProps> = ({
                   className="text-center py-8"
                 >
                   <CheckCircle2 className="w-16 h-16 text-green-500 mx-auto mb-4" />
-                  <p className="text-lg font-semibold text-gray-800 mb-2">이메일 연동 완료!</p>
+                  <p className="text-lg font-semibold text-gray-800 mb-2">이메일 변경 완료!</p>
                   <p className="text-sm text-gray-600">{email}</p>
                 </motion.div>
               ) : (
