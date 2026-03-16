@@ -957,8 +957,8 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                 </div>
 
                 {/* 설명 */}
+                <h3 className="text-lg font-semibold text-gray-800">설명</h3>
                 <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-                  <h3 className="text-lg font-semibold text-gray-800 mb-4">설명</h3>
                   <div className="text-gray-700">
                     {issue.description ? (
                       <DescriptionRenderer
