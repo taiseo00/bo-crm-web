@@ -2,7 +2,7 @@
  * Gateway API - 유저 관련 (main.ksmartpia.kr)
  */
 
-import { gatewayClient } from './client';
+import { gatewayClient, sscmClient } from './client';
 
 export const gatewayApi = {
   /** userId로 단건 조회 (size 대신 사용) */
@@ -13,13 +13,13 @@ export const gatewayApi = {
   getUserList: (params?: Record<string, unknown>) =>
     gatewayClient.get('sis-api-op/user/list', { params: params ?? {} }),
 
-  /** I006_IFD_004 - 유저 이메일 연동 */
+  /** I006_IFD_004 - 유저 이메일 변경 (게이트웨이 미등록 → sscmClient 직접 호출) */
   updateUser: (userSid: number | string, data: Record<string, unknown>) =>
-    gatewayClient.put(`bo-sscm-service/user/${userSid}/update`, data),
+    sscmClient.put(`user/${userSid}/update`, data),
 
-  /** I006_IFD_006 - 비밀번호 수정 */
+  /** I006_IFD_006 - 비밀번호 수정 (게이트웨이 미등록 → sscmClient 직접 호출) */
   updatePassword: (userSid: number | string, data: { userPassword: string }) =>
-    gatewayClient.put(`bo-sscm-service/user/${userSid}/password-update`, data),
+    sscmClient.put(`user/${userSid}/password-update`, data),
 
   /** I007_IFD_002 - 유저 추가 */
   addUser: (userSid: number | string, data: Record<string, unknown>) =>

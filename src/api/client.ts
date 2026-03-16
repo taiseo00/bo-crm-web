@@ -10,6 +10,7 @@ import axios from 'axios';
 // baseURL 끝에 / 보장 → baseURL + 'files/upload' = /api/files/upload (슬래시 누락 방지)
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '/api/').replace(/\/?$/, '/');
 const GATEWAY_BASE = (import.meta.env.VITE_GATEWAY_BASE_URL ?? '/gateway/').replace(/\/?$/, '/');
+const SSCM_BASE = (import.meta.env.VITE_SSCM_BASE_URL ?? '/bo-sscm-service/').replace(/\/?$/, '/');
 
 function createClient(baseURL: string) {
   const client = axios.create({
@@ -59,3 +60,4 @@ function createClient(baseURL: string) {
 
 export const apiClient = createClient(API_BASE);
 export const gatewayClient = createClient(GATEWAY_BASE);
+export const sscmClient = createClient(SSCM_BASE);
