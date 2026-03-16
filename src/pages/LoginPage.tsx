@@ -161,6 +161,15 @@ const LoginPage: React.FC = () => {
           >
             로그인
           </motion.button>
+
+          <motion.p
+            className="text-gray-600 text-sm"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 2 }}
+            transition={{ delay: 1, duration: 1}}
+          >
+            - 기존 KSIS 계정으로 로그인 할 수 있습니다.
+          </motion.p>
         </form>
 
        
