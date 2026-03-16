@@ -1,6 +1,5 @@
-import React, { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useAssignTicket } from '../query/mutations'
 import { useApp } from '../context/AppContext'
 import { gatewayApi, parseArray } from '../api'
 import { Search, X, RefreshCw, Loader2 } from 'lucide-react'
@@ -12,15 +11,12 @@ import {
   DialogDescription,
 } from './ui/dialog'
 
-interface Assignee {
+interface CCUser {
   id: string
   name: string
-}
-
-interface CCUser extends Assignee {
-  isTeam?: boolean // 팀인지 개인인지 구분
-  teamName?: string // 팀 이름 (팀인 경우)
-  memberCount?: number // 팀 멤버 수
+  isTeam?: boolean
+  teamName?: string
+  memberCount?: number
 }
 
 interface UserItem {
@@ -43,28 +39,20 @@ function parseUserList(data: unknown): UserItem[] {
 }
 
 interface AssigneeAssignmentProps {
-  ticketId: string
-  currentAssignee: Assignee | null
   currentCC: Array<{ id: string; name: string }>
-  onAssignmentChange: (assignee: Assignee | null, cc: Array<{ id: string; name: string }>) => void
+  onAssignmentChange: (cc: Array<{ id: string; name: string }>) => void
   isOpen: boolean
   onClose: () => void
-  allowAssigneeChange?: boolean // 담당자 변경 허용 여부 (기본값: true)
 }
 
 export function AssigneeAssignment({
-  ticketId,
-  currentAssignee,
   currentCC,
   onAssignmentChange,
   isOpen,
   onClose,
-  allowAssigneeChange = true
 }: AssigneeAssignmentProps) {
-  const assignTicketMutation = useAssignTicket()
   const { users: contextUsers } = useApp()
 
-  // API에서 전체 사용자 목록 조회 (참조자 선택 시 모든 사용자 표시)
   const { data: apiUserList = [], isLoading: isUsersLoading } = useQuery({
     queryKey: ['gateway', 'userList', 'assignee'],
     queryFn: async () => {
@@ -75,7 +63,6 @@ export function AssigneeAssignment({
     staleTime: 5 * 60 * 1000,
   })
 
-  // API 데이터 우선, 없으면 context 더미 사용
   const users: UserItem[] = useMemo(() => {
     if (apiUserList.length > 0) return apiUserList
     return contextUsers.map((u) => ({
@@ -86,120 +73,91 @@ export function AssigneeAssignment({
     }))
   }, [apiUserList, contextUsers])
 
-  const [selectedAssignee, setSelectedAssignee] = useState<string>(currentAssignee?.id || '')
-  const [selectedCC, setSelectedCC] = useState<CCUser[]>(() => {
-    // 기존 CC를 CCUser 형태로 변환
-    return currentCC.map(cc => ({ id: cc.id, name: cc.name }))
-  })
+  const [selectedCC, setSelectedCC] = useState<CCUser[]>(() =>
+    currentCC.map(cc => ({ id: cc.id, name: cc.name }))
+  )
   const [selectedTeams, setSelectedTeams] = useState<Set<string>>(new Set())
   const [searchQuery, setSearchQuery] = useState('')
   const [activeTab, setActiveTab] = useState<'개인' | '조직'>('개인')
   const [selectedTeam, setSelectedTeam] = useState<string | null>(null)
 
-  // 모달이 열릴 때마다 currentAssignee와 currentCC로 초기화
   useEffect(() => {
     if (isOpen) {
-      setSelectedAssignee(currentAssignee?.id || '')
-      // 기존 CC를 CCUser 형태로 변환
       setSelectedCC(currentCC.map(cc => ({ id: cc.id, name: cc.name })))
       setSelectedTeams(new Set())
       setSearchQuery('')
       setSelectedTeam(null)
     }
-  }, [isOpen, currentAssignee, currentCC])
+  }, [isOpen, currentCC])
 
-  // 팀 목록 추출 (department 기반)
   const teams = useMemo(() => {
     const teamSet = new Set<string>()
     users.forEach(user => {
-      if (user.department) {
-        teamSet.add(user.department)
-      }
+      if (user.department) teamSet.add(user.department)
     })
     return Array.from(teamSet).sort()
   }, [users])
 
-  // 특정 팀의 모든 멤버 가져오기
-  const getTeamMembers = (teamName: string) => {
-    return users.filter(user => user.department === teamName)
-  }
+  const getTeamMembers = (teamName: string) =>
+    users.filter(user => user.department === teamName)
 
-  // 선택된 팀의 멤버 목록
   const teamMembers = useMemo(() => {
     if (!selectedTeam) return []
     return getTeamMembers(selectedTeam)
   }, [selectedTeam, users])
 
-  // 검색 필터링된 사용자 목록
   const filteredUsers = useMemo(() => {
     if (!searchQuery) return users
     const query = searchQuery.toLowerCase()
-    return users.filter(user => 
+    return users.filter(user =>
       user.name.toLowerCase().includes(query) ||
       user.email.toLowerCase().includes(query) ||
       user.department?.toLowerCase().includes(query)
     )
   }, [users, searchQuery])
 
-  // 선택된 항목 총 개수
   const totalSelectedCount = useMemo(() => {
-    let count = 0
-    selectedCC.forEach(cc => {
-      if (cc.isTeam && cc.memberCount) {
-        count += cc.memberCount
-      } else {
-        count += 1
-      }
-    })
-    return count
+    return selectedCC.reduce((sum, cc) => sum + (cc.isTeam && cc.memberCount ? cc.memberCount : 1), 0)
   }, [selectedCC])
 
   const handleAddCCUser = (userId: string) => {
     const user = users.find(u => u.id === userId)
     if (user && !selectedCC.find(cc => cc.id === userId && !cc.isTeam)) {
-      setSelectedCC([...selectedCC, { id: user.id, name: user.name }])
+      setSelectedCC(prev => [...prev, { id: user.id, name: user.name }])
     }
   }
 
   const handleAddTeam = (teamName: string) => {
-    const teamMembers = getTeamMembers(teamName)
-    if (teamMembers.length === 0) return
-
-    // 이미 추가된 팀인지 확인
-    const existingTeam = selectedCC.find(cc => cc.isTeam && cc.teamName === teamName)
-    if (existingTeam) return
-
-    // 팀을 CC에 추가 (팀 표시용)
-    setSelectedCC([...selectedCC, {
+    const members = getTeamMembers(teamName)
+    if (members.length === 0) return
+    if (selectedCC.find(cc => cc.isTeam && cc.teamName === teamName)) return
+    setSelectedCC(prev => [...prev, {
       id: `team-${teamName}`,
       name: teamName,
       isTeam: true,
-      teamName: teamName,
-      memberCount: teamMembers.length
+      teamName,
+      memberCount: members.length,
     }])
-    setSelectedTeams(new Set([...selectedTeams, teamName]))
+    setSelectedTeams(prev => new Set([...prev, teamName]))
   }
 
   const handleRemoveCC = (ccId: string) => {
     const cc = selectedCC.find(c => c.id === ccId)
     if (cc?.isTeam && cc.teamName) {
       setSelectedTeams(prev => {
-        const newSet = new Set(prev)
-        newSet.delete(cc.teamName!)
-        return newSet
+        const next = new Set(prev)
+        next.delete(cc.teamName!)
+        return next
       })
     }
-    setSelectedCC(selectedCC.filter(cc => cc.id !== ccId))
+    setSelectedCC(prev => prev.filter(c => c.id !== ccId))
   }
 
   const handleSave = () => {
-    // 팀의 모든 멤버를 개별 CC로 변환
     const finalCC: Array<{ id: string; name: string }> = []
-
     selectedCC.forEach(cc => {
       if (cc.isTeam && cc.teamName) {
-        const members = getTeamMembers(cc.teamName)
-        members.forEach(member => {
+        getTeamMembers(cc.teamName).forEach(member => {
           if (!finalCC.find(c => c.id === member.id)) {
             finalCC.push({ id: member.id, name: member.name })
           }
@@ -210,29 +168,11 @@ export function AssigneeAssignment({
         }
       }
     })
-
-    // 이슈 생성 시(ticketId=new): API 호출 없이 선택 결과만 전달
-    if (ticketId === 'new') {
-      onAssignmentChange(null, finalCC)
-      onClose()
-      return
-    }
-
-    assignTicketMutation.mutate({
-      ticketId,
-      assigneeId: undefined,
-      assigneeName: undefined,
-      cc: finalCC
-    }, {
-      onSuccess: () => {
-        onAssignmentChange(null, finalCC)
-        onClose()
-      }
-    })
+    onAssignmentChange(finalCC)
+    onClose()
   }
 
   const handleCancel = () => {
-    setSelectedAssignee(currentAssignee?.id || '')
     setSelectedCC(currentCC.map(cc => ({ id: cc.id, name: cc.name })))
     setSelectedTeams(new Set())
     setSearchQuery('')
@@ -241,8 +181,6 @@ export function AssigneeAssignment({
   }
 
   const handleRefresh = () => {
-    // 선택된 항목을 초기 상태로 리셋
-    setSelectedAssignee(currentAssignee?.id || '')
     setSelectedCC(currentCC.map(cc => ({ id: cc.id, name: cc.name })))
     setSelectedTeams(new Set())
     setSearchQuery('')
@@ -255,7 +193,7 @@ export function AssigneeAssignment({
         <DialogHeader className="px-6 pt-6 pb-4 border-b">
           <div className="flex items-center justify-between">
             <div>
-            <DialogTitle className="text-xl font-semibold">참조자 선택</DialogTitle>
+              <DialogTitle className="text-xl font-semibold">참조자 선택</DialogTitle>
               <DialogDescription className="mt-1 text-sm text-gray-600">
                 사용자 목록에서 참조자를 선택하세요. 검색으로 빠르게 찾을 수 있습니다.
                 <br />
@@ -264,10 +202,10 @@ export function AssigneeAssignment({
             </div>
             <div className="flex items-center gap-2">
               <span className="text-sm text-gray-600">선택 {totalSelectedCount}</span>
-              <button 
+              <button
                 onClick={handleRefresh}
                 className="p-1 hover:bg-gray-100 rounded transition-colors"
-                title="새로고침"
+                title="초기화"
               >
                 <RefreshCw className="w-4 h-4 text-gray-600" />
               </button>
@@ -280,32 +218,25 @@ export function AssigneeAssignment({
           <div className="w-1/2 border-r flex flex-col">
             {/* 탭 */}
             <div className="flex border-b">
-              <button
-                onClick={() => setActiveTab('개인')}
-                className={`px-4 py-2 text-sm font-medium ${
-                  activeTab === '개인'
-                    ? 'border-b-2 border-blue-600 text-blue-600'
-                    : 'text-gray-600 hover:text-gray-900'
-                }`}
-              >
-                개인
-              </button>
-              <button
-                onClick={() => setActiveTab('조직')}
-                className={`px-4 py-2 text-sm font-medium ${
-                  activeTab === '조직'
-                    ? 'border-b-2 border-blue-600 text-blue-600'
-                    : 'text-gray-600 hover:text-gray-900'
-                }`}
-              >
-                조직
-              </button>
+              {(['개인', '조직'] as const).map(tab => (
+                <button
+                  key={tab}
+                  onClick={() => setActiveTab(tab)}
+                  className={`px-4 py-2 text-sm font-medium ${
+                    activeTab === tab
+                      ? 'border-b-2 border-blue-600 text-blue-600'
+                      : 'text-gray-600 hover:text-gray-900'
+                  }`}
+                >
+                  {tab}
+                </button>
+              ))}
             </div>
 
             {/* 검색 바 */}
             <div className="p-4 border-b">
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                 <input
                   type="text"
                   value={searchQuery}
@@ -345,9 +276,8 @@ export function AssigneeAssignment({
 
                   {/* 선택된 팀의 멤버 목록 */}
                   <div className="flex-1 p-4 overflow-y-auto">
-                    {selectedTeam && (
+                    {selectedTeam ? (
                       <>
-                        {/* 팀 전체 선택 */}
                         <div className="mb-4 pb-4 border-b">
                           <label className="flex items-center space-x-2 cursor-pointer">
                             <input
@@ -358,20 +288,16 @@ export function AssigneeAssignment({
                                   handleAddTeam(selectedTeam)
                                 } else {
                                   const teamCC = selectedCC.find(cc => cc.isTeam && cc.teamName === selectedTeam)
-                                  if (teamCC) {
-                                    handleRemoveCC(teamCC.id)
-                                  }
+                                  if (teamCC) handleRemoveCC(teamCC.id)
                                 }
                               }}
                               className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
                             />
                             <span className="font-medium">
-                              {selectedTeam} {teamMembers.length}
+                              {selectedTeam} ({teamMembers.length}명)
                             </span>
                           </label>
                         </div>
-
-                        {/* 개별 멤버 목록 */}
                         <div className="space-y-2">
                           {teamMembers.map(member => (
                             <label
@@ -382,11 +308,8 @@ export function AssigneeAssignment({
                                 type="checkbox"
                                 checked={selectedCC.some(cc => cc.id === member.id && !cc.isTeam)}
                                 onChange={(e) => {
-                                  if (e.target.checked) {
-                                      handleAddCCUser(member.id)
-                                    } else {
-                                      handleRemoveCC(member.id)
-                                  }
+                                  if (e.target.checked) handleAddCCUser(member.id)
+                                  else handleRemoveCC(member.id)
                                 }}
                                 className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
                               />
@@ -400,94 +323,81 @@ export function AssigneeAssignment({
                           ))}
                         </div>
                       </>
-                    )}
-                    {!selectedTeam && (
-                      <div className="text-center text-gray-400 py-8">
-                        왼쪽에서 팀을 선택하세요
-                      </div>
+                    ) : (
+                      <div className="text-center text-gray-400 py-8">왼쪽에서 팀을 선택하세요</div>
                     )}
                   </div>
                 </div>
               ) : (
-                /* 개인 탭 - 전체 사용자 리스트 (검색 필터 적용) */
                 <div className="p-4">
                   {filteredUsers.length === 0 ? (
                     <div className="text-center text-gray-400 py-8">사용자 목록이 없습니다</div>
                   ) : (
-                  <div className="space-y-2">
-                    {filteredUsers.map(user => (
-                      <label
-                        key={user.id}
-                        className="flex items-center space-x-2 cursor-pointer hover:bg-gray-50 p-2 rounded"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={selectedCC.some(cc => cc.id === user.id && !cc.isTeam)}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                                handleAddCCUser(user.id)
-                              } else {
-                                handleRemoveCC(user.id)
-                            }
-                          }}
-                          className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
-                        />
-                        <div className="flex-1">
-                          <div className="text-sm font-medium">{user.name}</div>
-                          <div className="text-xs text-gray-500">
-                            {user.email} · {user.department}
+                    <div className="space-y-2">
+                      {filteredUsers.map(user => (
+                        <label
+                          key={user.id}
+                          className="flex items-center space-x-2 cursor-pointer hover:bg-gray-50 p-2 rounded"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={selectedCC.some(cc => cc.id === user.id && !cc.isTeam)}
+                            onChange={(e) => {
+                              if (e.target.checked) handleAddCCUser(user.id)
+                              else handleRemoveCC(user.id)
+                            }}
+                            className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
+                          />
+                          <div className="flex-1">
+                            <div className="text-sm font-medium">{user.name}</div>
+                            <div className="text-xs text-gray-500">
+                              {user.email} · {user.department}
+                            </div>
                           </div>
-                        </div>
-                      </label>
-                    ))}
-                  </div>
+                        </label>
+                      ))}
+                    </div>
                   )}
                 </div>
               )}
             </div>
           </div>
 
-          {/* 오른쪽 패널 - 선택된 항목 */}
+          {/* 오른쪽 패널 - 선택된 참조자 */}
           <div className="w-1/2 flex flex-col">
-            <div className="flex-1 p-4 overflow-y-auto space-y-6">
-              {/* 참조 */}
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-sm font-medium text-gray-700">참조 &gt;</h3>
-                </div>
-                {selectedCC.length > 0 ? (
-                  <div className="space-y-2">
-                    {selectedCC.map(cc => (
-                      <div
-                        key={cc.id}
-                        className="bg-white border border-gray-200 rounded p-3 flex items-center justify-between"
-                      >
-                        <div>
-                          <div className="text-sm font-medium">
-                            {cc.isTeam ? `#${cc.teamName}` : cc.name}
-                          </div>
-                          {!cc.isTeam && (
-                            <div className="text-xs text-gray-500">
-                              {users.find(u => u.id === cc.id)?.email}
-                            </div>
-                          )}
+            <div className="flex-1 p-4 overflow-y-auto">
+              <h3 className="text-sm font-medium text-gray-700 mb-2">참조 &gt;</h3>
+              {selectedCC.length > 0 ? (
+                <div className="space-y-2">
+                  {selectedCC.map(cc => (
+                    <div
+                      key={cc.id}
+                      className="bg-white border border-gray-200 rounded p-3 flex items-center justify-between"
+                    >
+                      <div>
+                        <div className="text-sm font-medium">
+                          {cc.isTeam ? `#${cc.teamName}` : cc.name}
                         </div>
-                        <button
-                          onClick={() => handleRemoveCC(cc.id)}
-                          className="p-1 hover:bg-gray-100 rounded"
-                        >
-                          <X className="w-4 h-4 text-gray-500" />
-                        </button>
+                        {!cc.isTeam && (
+                          <div className="text-xs text-gray-500">
+                            {users.find(u => u.id === cc.id)?.email}
+                          </div>
+                        )}
                       </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-sm text-gray-400">참조자가 없습니다</div>
-                )}
-              </div>
+                      <button
+                        onClick={() => handleRemoveCC(cc.id)}
+                        className="p-1 hover:bg-gray-100 rounded"
+                      >
+                        <X className="w-4 h-4 text-gray-500" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-sm text-gray-400">참조자가 없습니다</div>
+              )}
             </div>
 
-            {/* 하단 버튼 */}
             <div className="border-t p-4 flex justify-end space-x-2">
               <button
                 onClick={handleCancel}
@@ -497,10 +407,9 @@ export function AssigneeAssignment({
               </button>
               <button
                 onClick={handleSave}
-                disabled={assignTicketMutation.isPending}
-                className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
               >
-                {assignTicketMutation.isPending ? '저장 중...' : '저장'}
+                저장
               </button>
             </div>
           </div>

@@ -486,15 +486,12 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
 
             {/* 참조자 배정 모달 */}
             <AssigneeAssignment
-              ticketId="new"
-              currentAssignee={null}
               currentCC={selectedCC}
-              onAssignmentChange={(_assignee, cc) => {
+              onAssignmentChange={(cc) => {
                 setSelectedCC(cc);
               }}
               isOpen={isAssigneeModalOpen}
               onClose={() => setIsAssigneeModalOpen(false)}
-              allowAssigneeChange={false}
             />
 
             {/* 연관 이슈 링크 */}
