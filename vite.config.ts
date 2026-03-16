@@ -35,6 +35,10 @@ export default defineConfig({
         target: 'http://localhost:3002',
         changeOrigin: true,
       },
+      '/bo-sscm-service': {
+        target: 'http://main.ksmartpia.kr:8001',
+        changeOrigin: true,
+      },
     },
   },
 
