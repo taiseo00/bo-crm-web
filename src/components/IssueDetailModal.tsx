@@ -22,6 +22,7 @@ import {
   RotateCw,
   Ticket,
   ArrowBigRightDash,
+  AlertCircle,
   X
 } from 'lucide-react';
 import { format } from 'date-fns';
@@ -96,7 +97,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
   }, [categoriesData]);
 
   // API: 이슈 상세 조회 GET /api/issues/{id}
-  const { data: apiDetailRaw } = useQuery({
+  const { data: apiDetailRaw, isLoading: isDetailLoading, isFetched: isDetailFetched } = useQuery({
     queryKey: ['issue', 'detail', currentIssueId],
     queryFn: async () => {
       if (!currentIssueId) return null;
@@ -126,6 +127,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
       return raw && (raw.issueSid != null || raw.title) ? raw : null;
     },
     enabled: !!currentIssueId && isOpen,
+    retry: false, // 404 등 에러 시 재시도 없이 즉시 실패 처리
   });
 
   const detailUserIds = useMemo(() => {
@@ -601,7 +603,54 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
   };
 
   if (!issue) {
-    return null;
+    // 로딩 중 → 모달을 즉시 열고 스켈레톤 표시 (사용자가 반응 즉시 인지)
+    if (isDetailLoading || !isDetailFetched) {
+      return (
+        <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
+          <DialogContent className="max-w-2xl">
+            <VisuallyHidden>
+              <DialogTitle>이슈 로딩 중</DialogTitle>
+              <DialogDescription>이슈 상세 정보를 불러오는 중입니다.</DialogDescription>
+            </VisuallyHidden>
+            <div className="space-y-4 py-2 animate-pulse">
+              <div className="h-6 bg-gray-200 rounded w-2/3" />
+              <div className="h-4 bg-gray-200 rounded w-1/3" />
+              <div className="h-px bg-gray-100 my-2" />
+              <div className="space-y-2">
+                <div className="h-4 bg-gray-200 rounded w-full" />
+                <div className="h-4 bg-gray-200 rounded w-5/6" />
+                <div className="h-4 bg-gray-200 rounded w-4/6" />
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      );
+    }
+
+    // 쿼리 완료 후에도 이슈가 없는 경우 → 삭제된 이슈/프로젝트 경고 모달
+    return (
+      <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center space-x-2 text-amber-600">
+              <AlertCircle className="w-5 h-5 flex-shrink-0" />
+              <span>이슈를 찾을 수 없습니다</span>
+            </DialogTitle>
+            <DialogDescription className="pt-1 text-gray-600 leading-relaxed">
+              해당 이슈가 삭제되었거나 삭제된 프로젝트에 속해 있어 더 이상 접근할 수 없습니다.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="mt-2">
+            <button
+              onClick={onClose}
+              className="w-full px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-medium rounded-lg transition-colors"
+            >
+              확인
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
   }
 
   return (
