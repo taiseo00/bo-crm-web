@@ -258,6 +258,8 @@ export function AssigneeAssignment({
             <DialogTitle className="text-xl font-semibold">참조자 선택</DialogTitle>
               <DialogDescription className="mt-1 text-sm text-gray-600">
                 사용자 목록에서 참조자를 선택하세요. 검색으로 빠르게 찾을 수 있습니다.
+                <br />
+                참조자에게는 이슈 생성 시 이메일이 발송됩니다.
               </DialogDescription>
             </div>
             <div className="flex items-center gap-2">
