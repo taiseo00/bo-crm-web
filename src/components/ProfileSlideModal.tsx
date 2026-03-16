@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, User, Mail, Building, Shield, Link2, Lock } from 'lucide-react';
+import { X, User, Mail, Building, Shield, Pencil, Lock } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { User as UserType, IssueStatus } from '../types';
 import { RankLabel } from '../types';
@@ -23,11 +23,13 @@ interface ProfileSlideModalProps {
 const ProfileSlideModal: React.FC<ProfileSlideModalProps> = ({
   isOpen,
   onClose,
-  user,
+  user: userProp,
   userStats,
   onUpdateLinkedEmail
 }) => {
-  const { updatePassword } = useApp();
+  const { updatePassword, user: contextUser } = useApp();
+  // Context의 user를 우선 사용 — 이메일 연동 등 업데이트 시 즉시 반영
+  const user = contextUser ?? userProp;
   const [showEmailVerificationModal, setShowEmailVerificationModal] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
 
@@ -128,8 +130,17 @@ const ProfileSlideModal: React.FC<ProfileSlideModalProps> = ({
                     <Mail className="w-5 h-5 text-water-blue-600 flex-shrink-0" />
                     <div className="flex-1 min-w-0">
                       <p className="text-xs text-gray-500">이메일</p>
-                      <p className="text-sm font-medium text-gray-800 truncate">{user.email}</p>
+                      <p className="text-sm font-medium text-gray-800 truncate">
+                        {user.linkedEmail ?? user.email}
+                      </p>
                     </div>
+                    <button
+                      onClick={() => setShowEmailVerificationModal(true)}
+                      className="flex items-center space-x-1 px-2.5 py-1.5 text-xs font-medium text-water-blue-600 border border-water-blue-300 bg-water-blue-50 hover:bg-water-blue-100 rounded-lg transition-colors flex-shrink-0"
+                    >
+                      <Pencil className="w-3 h-3" />
+                      <span>이메일 변경하기</span>
+                    </button>
                   </div>
                   <div className="flex items-center space-x-3">
                     <Building className="w-5 h-5 text-water-blue-600 flex-shrink-0" />
@@ -173,39 +184,6 @@ const ProfileSlideModal: React.FC<ProfileSlideModalProps> = ({
                 </div>
               )}
 
-              {/* 이메일 연동 섹션 */}
-              <div className="p-6">
-                <h4 className="text-sm font-semibold text-gray-800 mb-3">이메일 연동</h4>
-                <div className="space-y-3">
-                  {user.linkedEmail ? (
-                    <div className="flex items-center justify-between p-3 bg-water-blue-50 rounded-lg border border-water-blue-200">
-                      <div className="flex items-center space-x-2 flex-1 min-w-0">
-                        <Mail className="w-4 h-4 text-water-blue-600 flex-shrink-0" />
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs text-gray-500">연동된 이메일</p>
-                          <p className="text-sm font-medium text-gray-800 truncate">{user.linkedEmail}</p>
-                        </div>
-                      </div>
-                      <button
-                        onClick={() => setShowEmailVerificationModal(true)}
-                        className="px-3 py-1.5 text-xs text-water-blue-600 hover:bg-water-blue-100 rounded-lg transition-colors flex items-center space-x-1"
-                      >
-                        <Link2 className="w-3 h-3" />
-                        <span>변경</span>
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => setShowEmailVerificationModal(true)}
-                      className="w-full flex items-center justify-center space-x-2 px-4 py-3 bg-water-blue-600 text-white rounded-lg hover:bg-water-blue-700 transition-colors"
-                    >
-                      <Mail className="w-4 h-4" />
-                      <span>이메일 연동하기</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-
               {/* 비밀번호 변경 */}
               <div className="p-6 border-t border-gray-200">
                 <h4 className="text-sm font-semibold text-gray-800 mb-3">비밀번호 변경</h4>
@@ -227,7 +205,7 @@ const ProfileSlideModal: React.FC<ProfileSlideModalProps> = ({
         <EmailVerificationModal
           isOpen={showEmailVerificationModal}
           onClose={() => setShowEmailVerificationModal(false)}
-          currentEmail={user.linkedEmail}
+          currentEmail={user.linkedEmail ?? user.email}
           onSendVerificationEmail={async (email: string) => {
             await onUpdateLinkedEmail(user.id, email);
           }}
