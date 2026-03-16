@@ -200,29 +200,14 @@ const ProfileSlideModal: React.FC<ProfileSlideModalProps> = ({
         )}
       </AnimatePresence>
 
-      {/* 이메일 인증 모달 */}
+      {/* 이메일 변경 모달 */}
       {user && (
         <EmailVerificationModal
           isOpen={showEmailVerificationModal}
           onClose={() => setShowEmailVerificationModal(false)}
           currentEmail={user.linkedEmail ?? user.email}
-          onSendVerificationEmail={async (email: string) => {
+          onSubmit={async (email: string) => {
             await onUpdateLinkedEmail(user.id, email);
-          }}
-          onVerify={async (email: string, verificationCode: string) => {
-            // TODO: 백엔드 API 호출 - 인증 코드 검증
-            await new Promise(resolve => setTimeout(resolve, 1000));
-            // [임시] 코드 입력 비활성화 시 '000000'으로 호출됨
-            const isValid = verificationCode.length === 6;
-            if (isValid) {
-              try {
-                await onUpdateLinkedEmail(user.id, email);
-                return true;
-              } catch {
-                return false;
-              }
-            }
-            return false;
           }}
         />
       )}

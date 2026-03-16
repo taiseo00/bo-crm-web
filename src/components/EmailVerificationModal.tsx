@@ -7,21 +7,16 @@ interface EmailVerificationModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentEmail?: string;
-  /** 등록 완료 버튼 클릭 시 실행 (이메일 입력 후 API 호출로 바로 변경) */
-  onSendVerificationEmail?: (email: string) => Promise<void>;
-  onVerify: (email: string, verificationCode: string) => Promise<boolean>;
+  onSubmit: (email: string) => Promise<void>;
 }
 
 const EmailVerificationModal: React.FC<EmailVerificationModalProps> = ({
   isOpen,
   onClose,
   currentEmail,
-  onSendVerificationEmail,
-  onVerify
+  onSubmit,
 }) => {
-  const [step, setStep] = useState<'email' | 'verify'>('email');
   const [email, setEmail] = useState(currentEmail || '');
-  const [verificationCode, setVerificationCode] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -30,8 +25,7 @@ const EmailVerificationModal: React.FC<EmailVerificationModalProps> = ({
   const CLOSE_DELAY = 200;
 
   const resetState = () => {
-    setStep('email');
-    setVerificationCode('');
+    setEmail(currentEmail || '');
     setError(null);
     setSuccess(false);
     setIsClosing(false);
@@ -45,13 +39,10 @@ const EmailVerificationModal: React.FC<EmailVerificationModalProps> = ({
     }, CLOSE_DELAY);
   };
 
-  // 사내 메일 도메인 체크 (mailplug 또는 ksmartpia.co.kr)
-  const isValidCompanyEmail = (email: string) => {
-    const companyDomains = ['@ksmartpia.com'];
-    return companyDomains.some(domain => email.endsWith(domain));
-  };
+  const isValidCompanyEmail = (value: string) =>
+    value.endsWith('@ksmartpia.com');
 
-  const handleEmailSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
@@ -67,59 +58,11 @@ const EmailVerificationModal: React.FC<EmailVerificationModalProps> = ({
 
     setIsLoading(true);
     try {
-      // 등록 완료 버튼 클릭 시 메소드 실행 (API 호출로 바로 연동)
-      if (onSendVerificationEmail) {
-        await onSendVerificationEmail(email);
-      }
-      // [임시] 코드 입력 단계 비활성화 - onSendVerificationEmail 성공 시 바로 변경 완료
-      if (onSendVerificationEmail) {
-        setStep('verify');
-        setSuccess(true);
-        setTimeout(() => triggerClose(), 1500);
-      } else {
-        const result = await onVerify(email, '000000');
-        if (result) {
-          setStep('verify');
-          setSuccess(true);
-          setTimeout(() => triggerClose(), 1500);
-        } else {
-          setError('이메일 변경에 실패했습니다. 다시 시도해주세요.');
-        }
-      }
-    } catch (err) {
+      await onSubmit(email);
+      setSuccess(true);
+      setTimeout(() => triggerClose(), 1500);
+    } catch {
       setError('이메일 변경에 실패했습니다. 다시 시도해주세요.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleVerifySubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-
-    if (!verificationCode.trim()) {
-      setError('인증 코드를 입력해주세요.');
-      return;
-    }
-
-    if (verificationCode.length !== 6) {
-      setError('인증 코드는 6자리 숫자입니다.');
-      return;
-    }
-
-    setIsLoading(true);
-    try {
-        // TODO: 백엔드 API 호출 - 인증 코드 검증 및 이메일 변경
-      const result = await onVerify(email, verificationCode);
-      
-      if (result) {
-        setSuccess(true);
-        setTimeout(() => triggerClose(), 1500);
-      } else {
-        setError('인증 코드가 올바르지 않습니다. 다시 확인해주세요.');
-      }
-    } catch (err) {
-      setError('인증에 실패했습니다. 다시 시도해주세요.');
     } finally {
       setIsLoading(false);
     }
@@ -139,18 +82,31 @@ const EmailVerificationModal: React.FC<EmailVerificationModalProps> = ({
           </DialogTitle>
           <DialogDescription>
             사내 메일 주소를 변경할 수 있습니다.
-            <p className="text-sm text-gray-600 mt-1">해당 이메일은 이슈 등록 시 알림 이메일 전송에 사용됩니다.</p>
+            <p className="text-sm text-gray-600 mt-1">
+              해당 이메일은 이슈 등록 시 알림 이메일 전송에 사용됩니다.
+            </p>
           </DialogDescription>
         </DialogHeader>
 
         <AnimatePresence mode="wait">
-          {step === 'email' ? (
+          {success ? (
+            <motion.div
+              key="success"
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="text-center py-8"
+            >
+              <CheckCircle2 className="w-16 h-16 text-green-500 mx-auto mb-4" />
+              <p className="text-lg font-semibold text-gray-800 mb-2">이메일 변경 완료!</p>
+              <p className="text-sm text-gray-600">{email}</p>
+            </motion.div>
+          ) : (
             <motion.form
-              key="email-step"
+              key="form"
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -20 }}
-              onSubmit={handleEmailSubmit}
+              onSubmit={handleSubmit}
               className="space-y-4"
             >
               <div>
@@ -164,7 +120,7 @@ const EmailVerificationModal: React.FC<EmailVerificationModalProps> = ({
                     setEmail(e.target.value);
                     setError(null);
                   }}
-                  placeholder="example@ksmartpia.co.kr"
+                  placeholder="example@ksmartpia.com"
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-water-blue-500 focus:border-transparent outline-none"
                   disabled={isLoading}
                 />
@@ -212,96 +168,6 @@ const EmailVerificationModal: React.FC<EmailVerificationModalProps> = ({
                 </button>
               </div>
             </motion.form>
-          ) : (
-            <motion.form
-              key="verify-step"
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
-              onSubmit={handleVerifySubmit}
-              className="space-y-4"
-            >
-              {success ? (
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  className="text-center py-8"
-                >
-                  <CheckCircle2 className="w-16 h-16 text-green-500 mx-auto mb-4" />
-                  <p className="text-lg font-semibold text-gray-800 mb-2">이메일 변경 완료!</p>
-                  <p className="text-sm text-gray-600">{email}</p>
-                </motion.div>
-              ) : (
-                <>
-                  {/* [임시 주석] 코드 입력 부분 - 이메일 입력 후 바로 연동 완료 처리로 대체
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      인증 코드
-                    </label>
-                    <input
-                      type="text"
-                      value={verificationCode}
-                      onChange={(e) => {
-                        const value = e.target.value.replace(/\D/g, '').slice(0, 6);
-                        setVerificationCode(value);
-                        setError(null);
-                      }}
-                      placeholder="6자리 숫자 입력"
-                      maxLength={6}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-water-blue-500 focus:border-transparent outline-none text-center text-2xl tracking-widest"
-                      disabled={isLoading}
-                    />
-                    <p className="text-xs text-gray-500 mt-2 text-center">
-                      {email}로 전송된 인증 코드를 입력해주세요.
-                    </p>
-                  </div>
-                  */}
-
-                  {error && (
-                    <motion.div
-                      initial={{ opacity: 0, y: -10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="flex items-center space-x-2 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm"
-                    >
-                      <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                      <span>{error}</span>
-                    </motion.div>
-                  )}
-
-                  <div className="flex items-center justify-between pt-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setStep('email');
-                        setVerificationCode('');
-                        setError(null);
-                      }}
-                      className="px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
-                      disabled={isLoading}
-                    >
-                      이전
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={isLoading || verificationCode.length !== 6}
-                      className="px-4 py-2 text-sm bg-water-blue-600 text-white rounded-lg hover:bg-water-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center space-x-2"
-                    >
-                      {isLoading ? (
-                        <>
-                          <Loader className="w-4 h-4 animate-spin" />
-                          <span>인증 중...</span>
-                        </>
-                      ) : (
-                        <>
-                          <CheckCircle2 className="w-4 h-4" />
-                          <span>인증 완료</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </>
-              )}
-            </motion.form>
           )}
         </AnimatePresence>
       </DialogContent>
@@ -310,4 +176,3 @@ const EmailVerificationModal: React.FC<EmailVerificationModalProps> = ({
 };
 
 export default EmailVerificationModal;
-
