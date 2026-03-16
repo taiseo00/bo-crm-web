@@ -585,6 +585,30 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     });
   };
 
+  // bo-sscm-op Position enum: valueOf()에 넘겨야 할 enum 이름
+  const POSITION_KO_TO_ENUM: Record<string, string> = {
+    '사원': 'STAFF',
+    '주임': 'SUPERVISOR',
+    '대리': 'ASSISTANT_MANAGER',
+    '과장': 'MANAGER',
+    '차장': 'DEPUTY_GENERAL_MANAGER',
+    '부장': 'GENERAL_MANAGER',
+    '이사': 'DIRECTOR',
+    '상무': 'SENIOR_MANAGING_DIRECTOR',
+    '전무': 'EXECUTIVE_MANAGING_DIRECTOR',
+    '대표': 'CEO',
+  };
+
+  // sis-api-op는 role.description(한글)을 반환하지만 bo-sscm-op는 Role enum 이름("ROLE_SYSADMIN") 요구
+  const ROLE_KO_TO_ENUM: Record<string, string> = {
+    '최고 관리자': 'ROLE_SYSADMIN',
+    '관리자': 'ROLE_ADMIN',
+    '중간 관리자': 'ROLE_MODERATOR',
+    '일반 사용자': 'ROLE_USER',
+    '게스트': 'ROLE_GUEST',
+    '작업자': 'ROLE_WORKER',
+  };
+
   const updateUserLinkedEmail = async (userId: string, email: string) => {
     if (!user || user.id !== userId) return;
     const userSid = user.userSid;
@@ -596,16 +620,24 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
       return;
     }
     try {
-      // PUT /gateway/bo-sscm-service/user/{userSid}/update - 전체 payload 필요
-      const roleMap: Record<User['role'], string> = { super_admin: '최고 관리자', admin: '관리자', user: '작업자', guest: '게스트' };
+      // position: sis-api-op는 한글 설명값("과장")을 반환하지만 bo-sscm-op는 enum 이름("MANAGER") 요구
+      const positionEnum = user.position
+        ? (POSITION_KO_TO_ENUM[user.position] ?? user.position)
+        : 'STAFF';
+      // role: sis-api-op는 한글 설명값("최고 관리자")을 반환하지만 bo-sscm-op는 enum 이름("ROLE_SYSADMIN") 요구
+      const rawRole = user.roleDisplay ?? '';
+      const roleEnum = ROLE_KO_TO_ENUM[rawRole] ?? rawRole;
+      if (!roleEnum) {
+        throw new Error('role 정보가 없어 이메일 연동을 할 수 없습니다.');
+      }
       await gatewayApi.updateUser(userSid, {
         userName: user.name,
-        position: user.position ?? '',
-        phoneNumber: user.phoneNumber ?? '',
+        position: positionEnum,
+        phoneNumber: user.phoneNumber ?? null,
         email,
-        role: user.roleDisplay ?? roleMap[user.role] ?? '작업자',
+        role: roleEnum,
       });
-      const updatedUser = { ...user, linkedEmail: email };
+      const updatedUser = { ...user, email, linkedEmail: email };
       setUser(updatedUser);
       sessionStorage.setItem('user', JSON.stringify(updatedUser));
     } catch (err) {
@@ -648,8 +680,8 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     if (userSid == null) {
       return { success: false, message: 'userSid가 없어 비밀번호 변경을 할 수 없습니다.' };
     }
-    if (newPassword.length < 6) {
-      return { success: false, message: '새 비밀번호는 6자 이상이어야 합니다.' };
+    if (newPassword.length < 4) {
+      return { success: false, message: '새 비밀번호는 4자 이상이어야 합니다.' };
     }
     const requestBody = { userPassword: newPassword };
     console.log('[비밀번호 변경] 요청 본문:', { requestBody });
