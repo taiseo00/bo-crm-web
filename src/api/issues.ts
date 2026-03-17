@@ -31,7 +31,7 @@ export const issuesApi = {
    */
   update: (
     issueSid: number | string,
-    data: { title?: string; description?: string; category?: number; priority?: number; relatedIssueIds?: string[] },
+    data: { title?: string; description?: string; category?: number; priority?: number; relatedIssueIds?: string[]; existingFileIds?: number[] },
     files?: File[]
   ) => {
     const formData = new FormData();

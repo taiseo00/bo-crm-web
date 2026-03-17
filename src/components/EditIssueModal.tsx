@@ -190,6 +190,14 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
 
     const categoryNum = formData.category ? Number(formData.category) : (categories[0]?.code ?? 0);
 
+    // 파일 변경 여부 — 새 파일 추가 또는 기존 파일 삭제가 있을 때만 existingFileIds를 전송
+    const hasFileChanges = attachments.length > 0 || deletedFileIds.size > 0;
+    const keepFileIds = hasFileChanges
+      ? (issue.attachments ?? [])
+          .filter((att) => !deletedFileIds.has(att.id))
+          .map((att) => Number(att.id))
+      : undefined;
+
     try {
       await issuesApi.update(
         issueId,
@@ -199,15 +207,10 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
           category: categoryNum,
           priority: priorityToCode(formData.priority),
           relatedIssueIds: selectedRelatedIssues.length > 0 ? selectedRelatedIssues : undefined,
+          existingFileIds: keepFileIds,
         },
         attachments.length > 0 ? attachments : undefined
       );
-      // 수정 완료 후 삭제 예정 파일 실제 삭제
-      if (deletedFileIds.size > 0) {
-        await Promise.allSettled(
-          Array.from(deletedFileIds).map((fileId) => filesApi.deleteFile(fileId))
-        );
-      }
       const categoryName = categories.find(c => String(c.code) === formData.category)?.name ?? formData.category;
       updateIssue(issueId, {
         title: formData.title,
