@@ -6,12 +6,11 @@ import { meetingsApi, issuesApi, filesApi, parseArray } from '../api';
 import { invalidateOnStatusChange } from '../query/invalidateDashboard';
 import { useUserNames } from '../hooks/useUserNames';
 import { Priority, IssueStatus, RankLevel, StatusCode } from '../types';
-import { Calendar as CalendarIcon, CheckCircle2, FileText, Clock, Search, Filter, ArrowUpDown, X, User, Paperclip, Link as LinkIcon, ExternalLink, ArrowLeft, File, Download } from 'lucide-react';
+import { Calendar as CalendarIcon, CheckCircle2, FileText, Search, Filter, ArrowUpDown, X, User, Paperclip, Link as LinkIcon, ExternalLink, ArrowLeft, File, Download, Tag } from 'lucide-react';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { stripHtmlAndMarkdown } from '../utils/stripContent';
 import { motion } from 'framer-motion';
-import { getDaysSinceCreation } from '../utils/ticket';
 import {
   Dialog,
   DialogContent,
@@ -66,7 +65,6 @@ const DetailView: React.FC<{
   index: number;
 }> = ({ ticket, agenda, onComplete, onViewDetail, getPriorityColor, getPriorityText }) => {
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
-  const daysSinceCreation = getDaysSinceCreation(new Date(ticket.createdAt));
 
   return (
     <div className="flex flex-col h-full min-h-0">
@@ -98,13 +96,9 @@ const DetailView: React.FC<{
             <span className="text-gray-600">생성일:</span>
             <span className="text-gray-800">{format(new Date(ticket.createdAt), 'yyyy년 MM월 dd일 HH:mm', { locale: ko })}</span>
           </div>
-          <div className="flex items-center gap-2 text-xs md:text-sm">
-            <Clock className="w-3.5 h-3.5 md:w-4 md:h-4 text-gray-400 flex-shrink-0" />
-            <span className="text-gray-600">경과일:</span>
-            <span className="text-gray-800 font-medium">{daysSinceCreation}일</span>
-          </div>
           {ticket.category && (
             <div className="flex items-center gap-2 text-xs md:text-sm">
+              <Tag className="w-3.5 h-3.5 md:w-4 md:h-4 text-gray-400 flex-shrink-0" />
               <span className="text-gray-600">카테고리:</span>
               <span className="text-gray-800 font-medium truncate">{ticket.category}</span>
             </div>
