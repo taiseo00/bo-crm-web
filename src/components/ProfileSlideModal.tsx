@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X, User, Mail, Building, Shield, Pencil, Lock } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { User as UserType, IssueStatus } from '../types';
@@ -63,28 +64,29 @@ const ProfileSlideModal: React.FC<ProfileSlideModalProps> = ({
 
   return (
     <>
-      <AnimatePresence>
-        {isOpen && (
-          <>
-            {/* 오버레이 */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="fixed inset-0 bg-black/20 z-[9998]"
-              onClick={onClose}
-            />
+      {createPortal(
+        <AnimatePresence>
+          {isOpen && (
+            <>
+              {/* 오버레이 */}
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                className="fixed inset-0 bg-black/20 z-[9998]"
+                onClick={onClose}
+              />
 
-            {/* 슬라이드 모달 */}
-            <motion.div
-              initial={{ x: '100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '100%' }}
-              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="fixed right-0 top-0 h-full w-full max-w-md bg-white shadow-2xl z-[9999] flex flex-col overflow-y-auto"
-              onClick={(e) => e.stopPropagation()}
-            >
+              {/* 슬라이드 모달 */}
+              <motion.div
+                initial={{ x: '100%' }}
+                animate={{ x: 0 }}
+                exit={{ x: '100%' }}
+                transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+                className="fixed right-0 top-0 h-full w-full max-w-md bg-white shadow-2xl z-[9999] flex flex-col overflow-y-auto"
+                onClick={(e) => e.stopPropagation()}
+              >
               {/* 헤더 */}
               <div className="px-6 py-4 border-b border-gray-200 bg-gradient-to-r from-water-blue-600 to-water-teal-600 text-white">
                 <div className="flex items-center justify-between">
@@ -196,9 +198,11 @@ const ProfileSlideModal: React.FC<ProfileSlideModalProps> = ({
                 </button>
               </div>
             </motion.div>
-          </>
-        )}
-      </AnimatePresence>
+            </>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
 
       {/* 이메일 변경 모달 */}
       {user && (
