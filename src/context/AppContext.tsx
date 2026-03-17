@@ -4,6 +4,7 @@ import type { User, Issue, MeetingAgenda, Internalization, ClosedTicket, Notific
 import { IssueStatus, Rank, getIssueStatusLabel } from '../types';
 import { loginApi } from '../api/auth';
 import { gatewayApi, parseOne } from '../api';
+import { notificationApi } from '../api/notification';
 import { invalidateOnStatusChange } from '../query/invalidateDashboard';
 import { toast } from 'react-toastify';
 import { subscribeNotificationSse, closeNotificationSse } from '../notifications/notificationSse';
@@ -529,6 +530,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
       const issueId = p.issueSid != null ? String(p.issueSid) : undefined;
       addNotification({
         type: 'TICKET_CREATED',
+        notificationSid: p.notificationSid,
         title: p.notificationTitle ?? '알림',
         message: p.message ?? '',
         issueId,
@@ -569,15 +571,26 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
 
   const markNotificationAsRead = (notificationId: string) => {
     setNotifications(prev => {
-      const updated = prev.map(n => 
+      const updated = prev.map(n =>
         n.id === notificationId ? { ...n, read: true } : n
       );
       localStorage.setItem('notifications', JSON.stringify(updated));
+
+      const target = prev.find(n => n.id === notificationId);
+      if (target?.notificationSid != null) {
+        notificationApi.markAsRead(target.notificationSid).catch((err) => {
+          console.error('[알림 읽음 처리 실패]', err);
+        });
+      }
+
       return updated;
     });
   };
 
   const markAllNotificationsAsRead = () => {
+    notificationApi.markAllAsRead().catch((err) => {
+      console.error('[전체 알림 읽음 처리 실패]', err);
+    });
     setNotifications(prev => {
       const updated = prev.map(n => ({ ...n, read: true }));
       localStorage.setItem('notifications', JSON.stringify(updated));

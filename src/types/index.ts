@@ -270,6 +270,7 @@ export type NotificationType =
 // 알림 인터페이스
 export interface Notification {
   id: string;
+  notificationSid?: number; // 백엔드 DB PK - 읽음 처리 API 호출 시 사용
   type: NotificationType;
   title: string;
   message: string;
