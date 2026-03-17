@@ -43,13 +43,13 @@ const AgendaListItem: React.FC<{
       animate={{ opacity: 1, x: 0 }}
       transition={{ duration: 0.25, delay: index * 0.03 }}
     >
-      <div className="flex items-center gap-2 md:gap-3 mb-1.5 md:mb-2">
+      <div className="flex items-center gap-2 md:gap-2.5 flex-wrap">
         <div className={`w-2.5 h-2.5 md:w-3 md:h-3 rounded-full flex-shrink-0 ${getPriorityColor(ticket.priority)}`} />
-        <span className="px-1.5 md:px-2 py-0.5 md:py-1 bg-blue-100 text-blue-800 rounded-full text-xs font-medium flex-shrink-0">
+        <span className="px-1.5 py-0.5 bg-blue-100 text-blue-800 rounded-full text-xs font-medium flex-shrink-0">
           {getPriorityText(ticket.priority)}
         </span>
+        <h3 className="text-sm md:text-base font-semibold text-gray-800 line-clamp-1 leading-snug min-w-0 flex-1">{ticket.title}</h3>
       </div>
-      <h3 className="text-xs md:text-sm font-semibold text-gray-800 line-clamp-2">{ticket.title}</h3>
     </motion.div>
   );
 };
@@ -612,7 +612,7 @@ const MeetingAgendas: React.FC = () => {
       <div className="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0 min-w-0">
         {/* 왼쪽 패널 - 리스트 뷰: 최소 너비 보장으로 md 구간에서 사라지지 않음 */}
         <motion.div
-          className="w-full min-w-0 flex-1 flex flex-col min-h-0 md:min-h-0 md:flex-shrink-0 md:min-w-[260px] md:w-1/2 lg:w-2/5 xl:w-1/3 md:border-r border-b md:border-b-0 border-gray-200 bg-white"
+          className="w-full min-w-0 flex-1 md:grow-0 flex flex-col min-h-0 md:min-h-0 md:flex-shrink-0 md:min-w-[500px] md:w-[30%] md:border-r border-b md:border-b-0 border-gray-200 bg-white"
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ delay: 0.1, duration: 0.4 }}
