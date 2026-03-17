@@ -12,7 +12,7 @@ interface NotificationSlideModalProps {
   onClose: () => void;
   notifications: Notification[];
   unreadCount: number;
-  onNotificationClick: (notification: Notification) => void;
+  onNotificationClick: (notification: Notification) => void | Promise<void>;
   onMarkAsRead: (notificationId: string) => void;
   onMarkAllAsRead: () => void;
 }

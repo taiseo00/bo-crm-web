@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { Bell, Menu } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
+import { toast } from 'react-toastify';
 import { useApp } from '../context/AppContext';
 import NotificationSlideModal from './NotificationSlideModal';
 import ProfileSlideModal from './ProfileSlideModal';
 import { dashboardApi, parseObject } from '../api';
+import { issuesApi } from '../api/issues';
 
 interface HeaderProps {
   title: string;
@@ -92,11 +94,18 @@ const Header: React.FC<HeaderProps> = ({ title, onMenuClick }) => {
               new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
             )}
             unreadCount={notifications.filter(n => n.userId === user.id && !n.read).length}
-            onNotificationClick={(notification) => {
+            onNotificationClick={async (notification) => {
               if (notification.issueSid != null) {
-                setOpenIssueId(String(notification.issueSid));
+                try {
+                  await issuesApi.getDetail(notification.issueSid);
+                  setOpenIssueId(String(notification.issueSid));
+                  setShowNotificationModal(false);
+                } catch {
+                  toast.error('해당 이슈가 삭제되었거나 존재하지 않습니다.');
+                }
+              } else {
+                setShowNotificationModal(false);
               }
-              setShowNotificationModal(false);
             }}
             onMarkAsRead={markNotificationAsRead}
             onMarkAllAsRead={markAllNotificationsAsRead}
