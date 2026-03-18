@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, User, Mail, Building, Shield, Pencil, Lock } from 'lucide-react';
+import ksisLogo from '../assets/ksislogo.svg';
+import mailplugLogo from '../assets/mailpluglogo.png';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { User as UserType, IssueStatus } from '../types';
 import { RankLabel } from '../types';
@@ -196,6 +198,31 @@ const ProfileSlideModal: React.FC<ProfileSlideModalProps> = ({
                   <Lock className="w-4 h-4" />
                   <span>비밀번호 변경</span>
                 </button>
+              </div>
+
+              {/* 연관 사이트 */}
+              <div className="p-6 border-t border-gray-200">
+                <h4 className="text-sm font-semibold text-gray-800 mb-3">연관 사이트</h4>
+                <div className="flex gap-2 justify-center">
+                <a
+                  href="http://main.ksmartpia.kr:3001/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-16 h-16 flex flex-col items-center justify-center gap-0.5 p-1.5 border border-water-blue-100 text-water-blue-700 bg-water-blue-50 rounded-lg hover:bg-water-blue-100 transition-colors shrink-0"
+                >
+                  <img src={ksisLogo} alt="KSIS" className="w-5 h-5 object-contain" />
+                  <span className="text-[10px] font-medium leading-tight">KSIS</span>
+                </a>
+                <a
+                  href="https://gw.mailplug.com/mail"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-16 h-16 flex flex-col items-center justify-center gap-0.5 p-1.5 border border-orange-100 text-orange-700 bg-orange-50 rounded-lg hover:bg-orange-100 transition-colors shrink-0"
+                >
+                  <img src={mailplugLogo} alt="Mailplug" className="w-5 h-5 object-contain" />
+                  <span className="text-[10px] font-medium leading-tight">메일플러그</span>
+                </a>
+                </div>
               </div>
             </motion.div>
             </>
