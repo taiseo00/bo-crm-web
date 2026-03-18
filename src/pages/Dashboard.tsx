@@ -316,59 +316,59 @@ const Dashboard: React.FC = () => {
 
           {/* 통계 카드 (축소) */}
           <motion.div
-            className="lg:col-span-4 grid grid-cols-5 gap-3"
+            className="lg:col-span-4 grid grid-cols-5 gap-2 sm:gap-3"
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.4, duration: 0.5 }}
           >
             <div 
-              className="bg-white rounded-xl p-4 shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer"
+              className="bg-white rounded-xl p-2 sm:p-4 shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer"
               onClick={() => navigate('/issues')}
             >
               <div className="flex flex-col items-center">
-                <FileText className="w-5 h-5 text-water-blue-600 mb-2" />
-                <p className="text-2xl font-bold text-gray-800">{stats.total}</p>
-                <span className="text-xs text-gray-500">총 이슈</span>
+                <FileText className="w-4 h-4 sm:w-5 sm:h-5 text-water-blue-600 mb-1 sm:mb-2" />
+                <p className="text-lg sm:text-2xl font-bold text-gray-800">{stats.total}</p>
+                <span className="text-[10px] sm:text-xs text-gray-500 text-center leading-tight">총 이슈</span>
               </div>
             </div>
             <div 
-              className="bg-white rounded-xl p-4 shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer"
+              className="bg-white rounded-xl p-2 sm:p-4 shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer"
               onClick={() => navigate('/issues?status=PENDING')}
             >
               <div className="flex flex-col items-center">
-                <Clock className="w-5 h-5 text-yellow-600 mb-2" />
-                <p className="text-2xl font-bold text-gray-800">{stats.pending}</p>
-                <span className="text-xs text-gray-500">이슈 제기</span>
+                <Clock className="w-4 h-4 sm:w-5 sm:h-5 text-yellow-600 mb-1 sm:mb-2" />
+                <p className="text-lg sm:text-2xl font-bold text-gray-800">{stats.pending}</p>
+                <span className="text-[10px] sm:text-xs text-gray-500 text-center leading-tight">이슈 제기</span>
               </div>
             </div>
             <div 
-              className="bg-white rounded-xl p-4 shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer"
+              className="bg-white rounded-xl p-2 sm:p-4 shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer"
               onClick={() => navigate('/issues?status=IN_PROGRESS')}
             >
               <div className="flex flex-col items-center">
-                <TrendingUp className="w-5 h-5 text-blue-600 mb-2" />
-                <p className="text-2xl font-bold text-gray-800">{stats.inProgress}</p>
-                <span className="text-xs text-gray-500">처리중</span>
+                <TrendingUp className="w-4 h-4 sm:w-5 sm:h-5 text-blue-600 mb-1 sm:mb-2" />
+                <p className="text-lg sm:text-2xl font-bold text-gray-800">{stats.inProgress}</p>
+                <span className="text-[10px] sm:text-xs text-gray-500 text-center leading-tight">처리중</span>
               </div>
             </div>
             <div 
-              className="bg-white rounded-xl p-4 shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer"
+              className="bg-white rounded-xl p-2 sm:p-4 shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer"
               onClick={() => navigate('/meetings')}
             >
               <div className="flex flex-col items-center">
-                <Clock className="w-5 h-5 text-purple-600 mb-2" />
-                <p className="text-2xl font-bold text-gray-800">{stats.meeting}</p>
-                <span className="text-xs text-gray-500">회의 예정</span>
+                <Clock className="w-4 h-4 sm:w-5 sm:h-5 text-purple-600 mb-1 sm:mb-2" />
+                <p className="text-lg sm:text-2xl font-bold text-gray-800">{stats.meeting}</p>
+                <span className="text-[10px] sm:text-xs text-gray-500 text-center leading-tight">회의 예정</span>
               </div>
             </div>
             <div 
-              className="bg-white rounded-xl p-4 shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer"
+              className="bg-white rounded-xl p-2 sm:p-4 shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer"
               onClick={() => navigate('/internalizations')}
             >
               <div className="flex flex-col items-center">
-                <CheckCircle2 className="w-5 h-5 text-green-600 mb-2" />
-                <p className="text-2xl font-bold text-gray-800">{stats.resolved}</p>
-                <span className="text-xs text-gray-500">완료된 이슈</span>
+                <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5 text-green-600 mb-1 sm:mb-2" />
+                <p className="text-lg sm:text-2xl font-bold text-gray-800">{stats.resolved}</p>
+                <span className="text-[10px] sm:text-xs text-gray-500 text-center leading-tight">완료된 이슈</span>
               </div>
             </div>
           </motion.div>
