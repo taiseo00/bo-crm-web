@@ -280,7 +280,7 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
     <>
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open && isSubmitting) return; if (!open) handleCancel(); }}>
       <DialogContent
-        className="max-w-[95vw] md:max-w-5xl max-h-[95vh] md:max-h-[90vh] overflow-y-auto z-[10005] mx-2 md:mx-auto"
+        className="max-w-[95vw] md:max-w-5xl max-h-[95vh] md:max-h-[90vh] overflow-y-auto z-[10005]"
         overlayOpacity={0.5}
         preventCloseRef={filePickerOpenRef}
       >
@@ -499,8 +499,8 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
                 참조자 배정
               </label>
               <div className="border border-gray-300 rounded-lg p-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex-1">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div className="flex-1 min-w-0">
                     {selectedCC.length > 0 ? (
                       <div>
                         <div className="text-xs text-gray-600 mb-1">참조자 ({selectedCC.length})</div>
@@ -522,7 +522,7 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
                   <button
                     type="button"
                     onClick={() => setIsAssigneeModalOpen(true)}
-                    className="px-3 py-1.5 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors text-sm"
+                    className="flex items-center justify-center px-3 py-2 sm:py-1.5 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors text-sm w-full sm:w-auto shrink-0"
                   >
                     참조자 추가
                   </button>
@@ -605,12 +605,12 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
             />
 
             {/* 버튼 그룹 */}
-            <DialogFooter className="pt-4 border-t border-gray-200 flex flex-col-reverse sm:flex-row gap-2 sm:gap-0">
+            <DialogFooter className="pt-4 border-t border-gray-200 flex flex-col-reverse sm:flex-row gap-2 sm:gap-0 sm:justify-end">
               <button
                 type="button"
                 onClick={handleCancel}
                 disabled={isSubmitting}
-                className="w-full sm:w-auto px-6 py-3 sm:py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                className="w-full sm:w-auto flex items-center justify-center px-6 py-3 sm:py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-transparent"
               >
                 취소
               </button>

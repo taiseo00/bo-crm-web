@@ -190,9 +190,9 @@ const IssueList: React.FC = () => {
         {/* 검색 및 기본 필터 */}
         <div className="flex flex-col gap-3 md:gap-4">
           {/* 상단: 검색창과 주요 액션 */}
-          <div className="flex flex-col lg:flex-row gap-3 md:gap-4 items-stretch lg:items-center">
+          <div className="flex flex-col lg:flex-row gap-3 md:gap-4 items-center">
             {/* 검색창 */}
-            <div className="flex-1 w-full relative">
+            <div className="flex-1 w-full min-w-0 relative self-stretch">
               <Search className="absolute left-2 md:left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 md:w-5 md:h-5 text-gray-400" />
               <input
                 type="text"
@@ -214,7 +214,7 @@ const IssueList: React.FC = () => {
             {/* 필터 접기/펼치기 버튼 */}
             <button
               onClick={() => setIsFilterExpanded(!isFilterExpanded)}
-              className={`flex items-center space-x-1.5 md:space-x-2 px-3 md:px-4 py-2 md:py-3 rounded-lg transition-all font-medium text-sm md:text-base ${
+              className={`flex items-center justify-center space-x-1.5 md:space-x-2 px-3 md:px-4 py-2 md:py-3 rounded-lg transition-all font-medium text-sm md:text-base w-full sm:w-auto ${
                 isFilterExpanded
                   ? 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                   : 'bg-water-blue-100 text-water-blue-700 hover:bg-water-blue-200'
@@ -238,7 +238,7 @@ const IssueList: React.FC = () => {
             {/* 이슈 등록 버튼 */}
             <button
               onClick={() => setIsCreateModalOpen(true)}
-              className="flex items-center space-x-1.5 md:space-x-2 px-4 md:px-6 py-2 md:py-3 bg-water-blue-600 text-white rounded-lg hover:bg-water-blue-700 transition-colors font-semibold shadow-sm text-sm md:text-base"
+              className="flex items-center justify-center space-x-1.5 md:space-x-2 px-4 md:px-6 py-2 md:py-3 bg-water-blue-600 text-white rounded-lg hover:bg-water-blue-700 transition-colors font-semibold shadow-sm text-sm md:text-base w-full sm:w-auto"
             >
               <Plus className="w-4 h-4 md:w-5 md:h-5" />
               <span className="hidden sm:inline">이슈 등록</span>

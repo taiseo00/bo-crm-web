@@ -148,14 +148,14 @@ const DialogContent = React.forwardRef<
             : { opacity: 1, scale: 1, x: '-50%', y: '-50%' },
           exit: { opacity: 0, x: 100 }
         } : className?.includes('max-w-4xl') || className?.includes('max-w-[1344px]') || className?.includes('max-w-[1050px]') || className?.includes('max-w-[900px]') ? {
-          // 의견 모달 등: scale만 사용
-          initial: { opacity: 0, scale: 0.95 },
+          // 의견 모달 등: scale + 중앙 정렬
+          initial: { opacity: 0, scale: 0.95, x: '-50%', y: '-50%' },
           animate: className?.includes('max-w-[1344px]') && isClosing
             ? { opacity: 0, x: 100 }
-            : { opacity: 1, scale: 1 },
+            : { opacity: 1, scale: 1, x: '-50%', y: '-50%' },
           exit: className?.includes('max-w-[1344px]') 
             ? { opacity: 0, x: 100 }
-            : { opacity: 0, scale: 0.95 }
+            : { opacity: 0, scale: 0.95, x: '-50%', y: '-50%' }
         } : {
           // 기본 모달: scale + 중앙 정렬, isClosing 시 축소하며 퇴장
           initial: { opacity: 0, scale: 0.95, x: '-50%', y: '-50%' },

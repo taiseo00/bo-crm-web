@@ -253,7 +253,7 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
   return (
     <>
     <Dialog open={isOpen} onOpenChange={handleCancel}>
-      <DialogContent className="max-w-[95vw] md:max-w-5xl max-h-[95vh] md:max-h-[90vh] overflow-y-auto z-[10005] mx-2 md:mx-auto">
+      <DialogContent className="max-w-[95vw] md:max-w-5xl max-h-[95vh] md:max-h-[90vh] overflow-y-auto z-[10005]">
         <VisuallyHidden>
           <DialogTitle>이슈 수정</DialogTitle>
           <DialogDescription>이슈 정보를 수정하고 관리하세요.</DialogDescription>
@@ -461,8 +461,8 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
                 참조자 배정
               </label>
               <div className="border border-gray-300 rounded-lg p-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex-1">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div className="flex-1 min-w-0">
                     {selectedCC.length > 0 ? (
                       <div>
                         <div className="text-xs text-gray-600 mb-1">참조자 ({selectedCC.length})</div>
@@ -484,7 +484,7 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
                   <button
                     type="button"
                     onClick={() => setIsAssigneeModalOpen(true)}
-                    className="px-3 py-1.5 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors text-sm"
+                    className="flex items-center justify-center px-3 py-2 sm:py-1.5 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors text-sm w-full sm:w-auto shrink-0"
                   >
                     참조자 추가
                   </button>

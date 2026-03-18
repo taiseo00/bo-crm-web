@@ -191,7 +191,7 @@ export function AssigneeAssignment({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-[95vw] md:max-w-5xl w-full h-[90vh] md:h-[80vh] flex flex-col gap-0 p-0 z-[10010] mx-2 md:mx-auto" hideClose>
+      <DialogContent className="max-w-[95vw] md:max-w-5xl w-full h-[90vh] md:h-[80vh] flex flex-col gap-0 p-0 z-[10010]" hideClose>
         <DialogHeader className="px-4 md:px-6 pt-4 md:pt-6 pb-2 border-b shrink-0">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
