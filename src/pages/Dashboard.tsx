@@ -9,6 +9,7 @@ import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { stripHtmlAndMarkdown } from '../utils/stripContent';
 import { motion } from 'framer-motion';
+import CountUp from 'react-countup';
 import Calendar from '../components/Calendar';
 import IssueDetailModal from '../components/IssueDetailModal';
 import { dashboardApi, issuesApi, meetingsApi, parseArray, parseObject } from '../api';
@@ -327,7 +328,9 @@ const Dashboard: React.FC = () => {
             >
               <div className="flex flex-col items-center justify-center">
                 <FileText className="w-4 h-4 sm:w-5 sm:h-5 text-water-blue-600 mb-1 sm:mb-2" />
-                <p className="text-lg sm:text-2xl font-bold text-gray-800">{stats.total}</p>
+                <p className="text-lg sm:text-2xl font-bold text-gray-800">
+                  <CountUp end={stats.total} duration={1.2} />
+                </p>
                 <span className="text-[10px] sm:text-xs text-gray-500 text-center leading-tight">총 이슈</span>
               </div>
             </div>
@@ -337,7 +340,9 @@ const Dashboard: React.FC = () => {
             >
               <div className="flex flex-col items-center justify-center">
                 <Clock className="w-4 h-4 sm:w-5 sm:h-5 text-yellow-600 mb-1 sm:mb-2" />
-                <p className="text-lg sm:text-2xl font-bold text-gray-800">{stats.pending}</p>
+                <p className="text-lg sm:text-2xl font-bold text-gray-800">
+                  <CountUp end={stats.pending} duration={1.2} />
+                </p>
                 <span className="text-[10px] sm:text-xs text-gray-500 text-center leading-tight">이슈 제기</span>
               </div>
             </div>
@@ -347,7 +352,9 @@ const Dashboard: React.FC = () => {
             >
               <div className="flex flex-col items-center justify-center">
                 <TrendingUp className="w-4 h-4 sm:w-5 sm:h-5 text-blue-600 mb-1 sm:mb-2" />
-                <p className="text-lg sm:text-2xl font-bold text-gray-800">{stats.inProgress}</p>
+                <p className="text-lg sm:text-2xl font-bold text-gray-800">
+                  <CountUp end={stats.inProgress} duration={1.2} />
+                </p>
                 <span className="text-[10px] sm:text-xs text-gray-500 text-center leading-tight">처리중</span>
               </div>
             </div>
@@ -357,7 +364,9 @@ const Dashboard: React.FC = () => {
             >
               <div className="flex flex-col items-center justify-center">
                 <Clock className="w-4 h-4 sm:w-5 sm:h-5 text-purple-600 mb-1 sm:mb-2" />
-                <p className="text-lg sm:text-2xl font-bold text-gray-800">{stats.meeting}</p>
+                <p className="text-lg sm:text-2xl font-bold text-gray-800">
+                  <CountUp end={stats.meeting} duration={1.2} />
+                </p>
                 <span className="text-[10px] sm:text-xs text-gray-500 text-center leading-tight">회의 예정</span>
               </div>
             </div>
@@ -367,7 +376,9 @@ const Dashboard: React.FC = () => {
             >
               <div className="flex flex-col items-center justify-center">
                 <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5 text-green-600 mb-1 sm:mb-2" />
-                <p className="text-lg sm:text-2xl font-bold text-gray-800">{stats.resolved}</p>
+                <p className="text-lg sm:text-2xl font-bold text-gray-800">
+                  <CountUp end={stats.resolved} duration={1.2} />
+                </p>
                 <span className="text-[10px] sm:text-xs text-gray-500 text-center leading-tight">완료된 이슈</span>
               </div>
             </div>
