@@ -53,6 +53,14 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
   const queryClient = useQueryClient();
   const isClosingBySubmitRef = useRef(false);
 
+  const [editorHeight, setEditorHeight] = useState('480px');
+
+  useEffect(() => {
+    if (isOpen) {
+      setEditorHeight(window.innerWidth < 768 ? '280px' : '480px');
+    }
+  }, [isOpen]);
+
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -281,7 +289,7 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
           <DialogDescription>새로운 이슈를 등록하고 관리하세요.</DialogDescription>
         </VisuallyHidden>
         
-        <div className="relative p-6">
+        <div className="relative p-4 md:p-6">
           {/* 등록 중일 때 모달 내용 위 반투명 오버레이 - 클릭 차단 피드백 */}
           {isSubmitting && (
             <div
@@ -290,9 +298,9 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
             />
           )}
           {/* 헤더 */}
-          <div className="mb-6">
-            <h2 className="text-2xl font-bold text-gray-800">새 이슈 등록</h2>
-            <p className="text-gray-600 mt-1">새로운 이슈를 등록하고 관리하세요.</p>
+          <div className="mb-4 md:mb-6">
+            <h2 className="text-xl md:text-2xl font-bold text-gray-800">새 이슈 등록</h2>
+            <p className="text-gray-500 text-sm mt-0.5 hidden sm:block">새로운 이슈를 등록하고 관리하세요.</p>
           </div>
 
           {/* 등록 중 프로그레스바 */}
@@ -309,7 +317,7 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
           )}
 
           {/* 폼 */}
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} className="space-y-4 md:space-y-6">
             {/* 제목 */}
             <div>
               <label htmlFor="title" className="block text-sm font-semibold text-gray-700 mb-2">
@@ -322,7 +330,7 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
                 value={formData.title}
                 onChange={handleInputChange}
                 placeholder="이슈 제목을 입력하세요"
-                className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-water-blue-500 focus:border-transparent outline-none transition-all ${
+                className={`w-full px-4 py-3 md:py-2 text-base md:text-sm border rounded-lg focus:ring-2 focus:ring-water-blue-500 focus:border-transparent outline-none transition-all ${
                   errors.title ? 'border-red-500' : 'border-gray-300'
                 }`}
               />
@@ -338,7 +346,7 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
                   value={formData.description}
                   onChange={(v) => setFormData((prev) => ({ ...prev, description: v }))}
                   placeholder="내용을 입력하세요."
-                  height="480px"
+                  height={editorHeight}
                   disabled={isSubmitting}
                 />
               </div>
@@ -370,7 +378,7 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
                 첨부 파일
               </label>
               <div
-                className={`relative border-2 border-dashed rounded-lg p-6 text-center transition-colors min-h-[120px] ${
+                className={`relative border-2 border-dashed rounded-lg p-4 md:p-6 text-center transition-colors min-h-[90px] md:min-h-[120px] ${
                   isDragOver
                     ? 'border-water-blue-500 bg-water-blue-50'
                     : 'border-gray-300 hover:border-water-blue-500'
@@ -390,9 +398,11 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
                   className="absolute inset-0 w-full h-full z-10 cursor-pointer focus:outline-none focus:ring-2 focus:ring-water-blue-500 focus:ring-inset rounded-lg"
                 />
                 <div className="pointer-events-none relative z-0">
-                  <Upload className={`w-10 h-10 mx-auto mb-2 ${isDragOver ? 'text-water-blue-500' : 'text-gray-400'}`} />
+                  <Upload className={`w-8 h-8 md:w-10 md:h-10 mx-auto mb-1.5 md:mb-2 ${isDragOver ? 'text-water-blue-500' : 'text-gray-400'}`} />
                   <p className={`text-sm mb-1 ${isDragOver ? 'text-water-blue-600 font-medium' : 'text-gray-600'}`}>
-                    {isDragOver ? '파일을 여기에 놓으세요' : '파일을 클릭하거나 드래그하여 추가'}
+                    {isDragOver ? '파일을 여기에 놓으세요' : (
+                      <><span className="hidden sm:inline">파일을 클릭하거나 드래그하여 추가</span><span className="sm:hidden">탭하여 파일 추가</span></>
+                    )}
                   </p>
                   <p className="text-xs text-gray-400">파일당 최대 10MB</p>
                 </div>
@@ -451,7 +461,7 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
                   name="priority"
                   value={formData.priority}
                   onChange={handleInputChange}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-water-blue-500 focus:border-transparent outline-none transition-all bg-white"
+                  className="w-full px-4 py-3 md:py-2 text-base md:text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-water-blue-500 focus:border-transparent outline-none transition-all bg-white"
                 >
                   <option value={Priority.LOW}>낮음</option>
                   <option value={Priority.MEDIUM}>보통</option>
@@ -470,7 +480,7 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
                   name="category"
                   value={formData.category}
                   onChange={handleInputChange}
-                  className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-water-blue-500 focus:border-transparent outline-none transition-all bg-white ${
+                  className={`w-full px-4 py-3 md:py-2 text-base md:text-sm border rounded-lg focus:ring-2 focus:ring-water-blue-500 focus:border-transparent outline-none transition-all bg-white ${
                     errors.category ? 'border-red-500' : 'border-gray-300'
                   }`}
                 >
@@ -595,19 +605,19 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
             />
 
             {/* 버튼 그룹 */}
-            <DialogFooter className="pt-4 border-t border-gray-200">
+            <DialogFooter className="pt-4 border-t border-gray-200 flex flex-col-reverse sm:flex-row gap-2 sm:gap-0">
               <button
                 type="button"
                 onClick={handleCancel}
                 disabled={isSubmitting}
-                className="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                className="w-full sm:w-auto px-6 py-3 sm:py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-transparent"
               >
                 취소
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="flex items-center space-x-2 px-6 py-2 bg-water-blue-600 text-white rounded-lg hover:bg-water-blue-700 transition-colors font-medium disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:bg-water-blue-600"
+                className="w-full sm:w-auto flex items-center justify-center space-x-2 px-6 py-3 sm:py-2 bg-water-blue-600 text-white rounded-lg hover:bg-water-blue-700 transition-colors font-medium disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:bg-water-blue-600"
               >
                 {isSubmitting ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
