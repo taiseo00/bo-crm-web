@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { flushSync } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { useApp } from '../context/AppContext';
@@ -70,8 +69,44 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
+  const [isDragOver, setIsDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const filePickerOpenRef = useRef(false);
+
+  const processFiles = (files: FileList | File[]) => {
+    const arr = Array.from(files);
+    const oversized = arr.filter((f) => f.size > MAX_FILE_SIZE_BYTES);
+    if (oversized.length > 0) {
+      setErrors((prev) => ({
+        ...prev,
+        attachments: `파일당 최대 10MB까지 업로드 가능합니다. (초과: ${oversized.map((f) => f.name).join(', ')})`,
+      }));
+      return;
+    }
+    setErrors((prev) => ({ ...prev, attachments: undefined }));
+    setAttachments((prev) => [...prev, ...arr]);
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragOver(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+      setIsDragOver(false);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragOver(false);
+    if (e.dataTransfer.files?.length) processFiles(e.dataTransfer.files);
+  };
 
   // API: 이슈 목록 (선택된 연관 이슈 표시용)
   const { data: listData } = useQuery({
@@ -323,19 +358,7 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
                   onChange={(e) => {
                     const files = e.target.files;
                     if (!files?.length) return;
-                    const oversized = Array.from(files).filter((f) => f.size > MAX_FILE_SIZE_BYTES);
-                    if (oversized.length > 0) {
-                      setErrors((prev) => ({
-                        ...prev,
-                        attachments: `파일당 최대 10MB까지 업로드 가능합니다. (초과: ${oversized.map((f) => f.name).join(', ')})`,
-                      }));
-                      e.target.value = '';
-                      return;
-                    }
-                    setErrors((prev) => ({ ...prev, attachments: undefined }));
-                    flushSync(() => {
-                      setAttachments((prev) => [...prev, ...Array.from(files)]);
-                    });
+                    processFiles(files);
                     e.target.value = '';
                   }}
                 />,
@@ -346,7 +369,17 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
                 <Paperclip className="w-4 h-4 inline mr-2" />
                 첨부 파일
               </label>
-              <div className="relative border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-water-blue-500 transition-colors min-h-[120px]">
+              <div
+                className={`relative border-2 border-dashed rounded-lg p-6 text-center transition-colors min-h-[120px] ${
+                  isDragOver
+                    ? 'border-water-blue-500 bg-water-blue-50'
+                    : 'border-gray-300 hover:border-water-blue-500'
+                }`}
+                onDragOver={handleDragOver}
+                onDragEnter={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+              >
                 <button
                   type="button"
                   onClick={() => {
@@ -357,8 +390,10 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
                   className="absolute inset-0 w-full h-full z-10 cursor-pointer focus:outline-none focus:ring-2 focus:ring-water-blue-500 focus:ring-inset rounded-lg"
                 />
                 <div className="pointer-events-none relative z-0">
-                  <Upload className="w-10 h-10 text-gray-400 mx-auto mb-2" />
-                  <p className="text-sm text-gray-600 mb-1">파일을 클릭하여 선택하세요</p>
+                  <Upload className={`w-10 h-10 mx-auto mb-2 ${isDragOver ? 'text-water-blue-500' : 'text-gray-400'}`} />
+                  <p className={`text-sm mb-1 ${isDragOver ? 'text-water-blue-600 font-medium' : 'text-gray-600'}`}>
+                    {isDragOver ? '파일을 여기에 놓으세요' : '파일을 클릭하거나 드래그하여 추가'}
+                  </p>
                   <p className="text-xs text-gray-400">파일당 최대 10MB</p>
                 </div>
                 {errors.attachments && <p className="text-red-500 text-sm mt-2 relative z-20">{errors.attachments}</p>}
