@@ -97,7 +97,12 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       asChild
+      {...props}
       onInteractOutside={(e) => {
+        // 외부에서 넘긴 �핸들러 먼저 실행 — preventDefault() 호출 시 내부 로직 스킵
+        props.onInteractOutside?.(e);
+        if (e.defaultPrevented) return;
+
         // 파일 선택기 열려 있는 동안 모달 닫힘 방지
         if (preventCloseRef?.current) {
           e.preventDefault();
@@ -129,7 +134,6 @@ const DialogContent = React.forwardRef<
           return;
         }
       }}
-      {...props}
     >
       <motion.div
         className={cn(

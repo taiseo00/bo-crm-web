@@ -22,8 +22,7 @@ import {
   RotateCw,
   Ticket,
   ArrowBigRightDash,
-  AlertCircle,
-  X
+  AlertCircle
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
@@ -71,14 +70,33 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
     if (!isOpen) setImagePreviewUrl(null);
   }, [isOpen]);
 
-  // 이미지 미리보기 열렸을 때 ESC 키로 닫기
+  // 이미지 미리보기 열렸을 때 ESC / 오버레이 클릭으로 닫기
+  // — 캡처 단계 네이티브 리스너: Radix Dialog보다 먼저 실행되어 이벤트 가로채기
   useEffect(() => {
     if (!imagePreviewUrl) return;
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setImagePreviewUrl(null);
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setImagePreviewUrl(null);
+      }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+
+    const onClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      // 이미지 자체 클릭은 무시, 그 외(오버레이 배경·X 버튼) 클릭 시 닫기
+      if (!target.closest('[data-image-preview-img]')) {
+        e.stopPropagation();
+        setImagePreviewUrl(null);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('click', onClick, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('click', onClick, true);
+    };
   }, [imagePreviewUrl]);
 
   // API: 카테고리 조회 (code → name 매핑용)
@@ -843,6 +861,8 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
           hideClose
           overlayOpacity={isClosing ? 0 : 1}
           isClosing={isClosing}
+          onEscapeKeyDown={(e) => { if (imagePreviewUrl) e.preventDefault(); }}
+          onInteractOutside={(e) => { if (imagePreviewUrl) e.preventDefault(); }}
         >
           <VisuallyHidden>
             <DialogTitle>이슈 상세</DialogTitle>
@@ -970,33 +990,31 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                     )}
                   </div>
                   {/* 이미지 원본 크기 미리보기 모달 - body에 포털 */}
-                  {imagePreviewUrl &&
-                    createPortal(
-                      <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        className="fixed inset-0 z-[10100] flex items-center justify-center bg-black/80 p-4"
-                        onClick={() => setImagePreviewUrl(null)}
-                      >
-                        <button
-                          type="button"
-                          className="absolute top-4 right-4 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
-                          onClick={() => setImagePreviewUrl(null)}
-                          aria-label="닫기"
+                  {createPortal(
+                    <AnimatePresence>
+                      {imagePreviewUrl && (
+                        <motion.div
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{ opacity: 0 }}
+                          transition={{ duration: 0.2 }}
+                          className="fixed inset-0 z-[10100] flex items-center justify-center bg-black/80 p-4"
                         >
-                          <X className="w-6 h-6" />
-                        </button>
-                        <motion.img
-                          initial={{ scale: 0.9, opacity: 0 }}
-                          animate={{ scale: 1, opacity: 1 }}
-                          src={imagePreviewUrl}
-                          alt="원본 이미지"
-                          className="max-h-[90vh] max-w-[90vw] w-auto h-auto object-contain rounded-lg shadow-2xl"
-                          onClick={(e) => e.stopPropagation()}
-                        />
-                      </motion.div>,
-                      document.body
-                    )}
+                          <motion.img
+                            initial={{ scale: 0.9, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            exit={{ scale: 0.9, opacity: 0 }}
+                            transition={{ duration: 0.2 }}
+                            src={imagePreviewUrl}
+                            alt="원본 이미지"
+                            className="max-h-[90vh] max-w-[90vw] w-auto h-auto object-contain rounded-lg shadow-2xl"
+                            data-image-preview-img="true"
+                          />
+                        </motion.div>
+                      )}
+                    </AnimatePresence>,
+                    document.body
+                  )}
                 </div>
 
                 {/* 첨부파일 */}
