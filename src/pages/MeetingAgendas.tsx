@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'react-toastify';
 import { useApp } from '../context/AppContext';
 import { meetingsApi, issuesApi, filesApi, parseArray } from '../api';
 import { invalidateOnStatusChange } from '../query/invalidateDashboard';
@@ -195,7 +196,7 @@ const DetailView: React.FC<{
                         try {
                           await filesApi.downloadFile(attachment.id, attachment.name);
                         } catch {
-                          alert('파일 다운로드에 실패했습니다.');
+                          toast.error('파일 다운로드에 실패했습니다.');
                         }
                       }}
                       className="p-1.5 text-water-blue-600 hover:bg-water-blue-50 rounded transition-colors flex-shrink-0"

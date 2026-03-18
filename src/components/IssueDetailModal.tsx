@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'react-toastify';
 import { useApp } from '../context/AppContext';
 import { completeApi, issuesApi, filesApi, parseArray, parseObject } from '../api';
 import { invalidateOnStatusChange } from '../query/invalidateDashboard';
@@ -350,7 +351,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
       const msg = axiosErr.response?.data && typeof axiosErr.response.data === 'object' && 'message' in axiosErr.response.data
         ? String((axiosErr.response.data as { message?: string }).message)
         : '삭제에 실패했습니다. 다시 시도해주세요.';
-      alert(msg);
+      toast.error(msg);
     }
   };
 
@@ -378,7 +379,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
         : axiosErr.response?.status === 500
           ? '서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.'
           : '처리 시작에 실패했습니다. 다시 시도해주세요.';
-      alert(msg);
+      toast.error(msg);
     }
   };
 
@@ -403,7 +404,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
       const msg = axiosErr.response?.data && typeof axiosErr.response.data === 'object' && 'message' in axiosErr.response.data
         ? String((axiosErr.response.data as { message?: string }).message)
         : '되돌리기에 실패했습니다. 다시 시도해주세요.';
-      alert(msg);
+      toast.error(msg);
     }
   };
 
@@ -445,7 +446,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
         : axiosErr.response?.status === 500
           ? '서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.'
           : '완료 처리에 실패했습니다. 다시 시도해주세요.';
-      alert(msg);
+      toast.error(msg);
       setShowCompletionAnimation(false);
       setShowCompleteConfirmModal(true);
       return;
@@ -504,7 +505,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
       const msg = axiosErr.response?.data && typeof axiosErr.response.data === 'object' && 'message' in axiosErr.response.data
         ? String((axiosErr.response.data as { message?: string }).message)
         : '회의 안건 등록에 실패했습니다. 다시 시도해주세요.';
-      alert(msg);
+      toast.error(msg);
     } finally {
       setIsMeetingSubmitting(false);
     }
@@ -535,7 +536,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
       const msg = axiosErr.response?.data && typeof axiosErr.response.data === 'object' && 'message' in axiosErr.response.data
         ? String((axiosErr.response.data as { message?: string }).message)
         : '재오픈에 실패했습니다. 다시 시도해주세요.';
-      alert(msg);
+      toast.error(msg);
     }
   };
 
@@ -558,7 +559,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
       const msg = axiosErr.response?.data && typeof axiosErr.response.data === 'object' && 'message' in axiosErr.response.data
         ? String((axiosErr.response.data as { message?: string }).message)
         : '안건 등록 취소에 실패했습니다. 다시 시도해주세요.';
-      alert(msg);
+      toast.error(msg);
     }
   };
 
@@ -1054,7 +1055,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                                 try {
                                   await filesApi.downloadFile(attachment.id, attachment.name);
                                 } catch {
-                                  alert('파일 다운로드에 실패했습니다.');
+                                  toast.error('파일 다운로드에 실패했습니다.');
                                 }
                               }}
                               className="ml-3 flex-shrink-0 p-2 text-water-blue-600 hover:bg-water-blue-50 rounded-lg transition-colors"

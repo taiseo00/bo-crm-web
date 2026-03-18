@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'react-toastify';
 import { File, Send, Paperclip, Trash2, Download } from 'lucide-react';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
@@ -53,7 +54,7 @@ const IssueComments: React.FC<IssueCommentsProps> = ({ issue, user, initialComme
       const newFiles = Array.from(files);
       const oversized = newFiles.filter((f) => f.size > MAX_FILE_SIZE_BYTES);
       if (oversized.length > 0) {
-        alert(`파일당 최대 10MB까지 업로드 가능합니다. (초과: ${oversized.map((f) => f.name).join(', ')})`);
+        toast.warning(`파일당 최대 10MB까지 업로드 가능합니다. (초과: ${oversized.map((f) => f.name).join(', ')})`);
       }
       const validFiles = newFiles.filter((f) => f.size <= MAX_FILE_SIZE_BYTES);
       setAttachedFiles((prev) => [...prev, ...validFiles]);
@@ -97,7 +98,7 @@ const IssueComments: React.FC<IssueCommentsProps> = ({ issue, user, initialComme
     } catch (err) {
       console.error('댓글 등록 실패:', err);
       setPendingComments(prev => prev.filter(c => c.id !== newComment.id));
-      alert('댓글 등록에 실패했습니다. 다시 시도해주세요.');
+      toast.error('댓글 등록에 실패했습니다. 다시 시도해주세요.');
       return;
     }
 
@@ -151,7 +152,7 @@ const IssueComments: React.FC<IssueCommentsProps> = ({ issue, user, initialComme
         await queryClient.refetchQueries({ queryKey: ['issue', 'detail', issue.id] });
       } catch (err) {
         console.error('댓글 삭제 실패:', err);
-        alert('댓글 삭제에 실패했습니다.');
+        toast.error('댓글 삭제에 실패했습니다.');
       }
     }
     setShowDeleteModal(false);
@@ -302,7 +303,7 @@ const IssueComments: React.FC<IssueCommentsProps> = ({ issue, user, initialComme
                               try {
                                 await filesApi.downloadFile(attachment.id, attachment.name);
                               } catch {
-                                alert('파일 다운로드에 실패했습니다.');
+                                toast.error('파일 다운로드에 실패했습니다.');
                               }
                             }}
                             className="ml-1 p-1 text-water-blue-600 hover:bg-water-blue-50 rounded transition-colors"

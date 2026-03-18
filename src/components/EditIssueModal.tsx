@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'react-toastify';
 import { useApp } from '../context/AppContext';
 import { issuesApi, filesApi, parseArray } from '../api';
 import { invalidateOnStatusChange } from '../query/invalidateDashboard';
@@ -103,6 +104,7 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
   const [categories, setCategories] = useState<Array<{ code: number; name: string }>>([]);
   const [deletedFileIds, setDeletedFileIds] = useState<Set<string>>(new Set());
   const [fileToDelete, setFileToDelete] = useState<{ id: string; name: string } | null>(null);
+  const [showCancelConfirm, setShowCancelConfirm] = useState(false);
 
   // 모달이 열릴 때 API에서 카테고리 조회
   useEffect(() => {
@@ -230,15 +232,13 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
       const msg = axiosErr.response?.data && typeof axiosErr.response.data === 'object' && 'message' in axiosErr.response.data
         ? String((axiosErr.response.data as { message?: string }).message)
         : '수정에 실패했습니다. 다시 시도해주세요.';
-      alert(msg);
+      toast.error(msg);
     }
   };
 
   const handleCancel = () => {
     if (formData.title !== issue.title || formData.description !== issue.description) {
-      if (window.confirm('작성 중인 내용이 있습니다. 정말 취소하시겠습니까?')) {
-        onClose();
-      }
+      setShowCancelConfirm(true);
     } else {
       onClose();
     }
@@ -338,7 +338,7 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
                                 try {
                                   await filesApi.downloadFile(att.id, att.name);
                                 } catch {
-                                  alert('파일 다운로드에 실패했습니다.');
+                                  toast.error('파일 다운로드에 실패했습니다.');
                                 }
                               }}
                               className="p-1.5 text-water-blue-600 hover:bg-water-blue-50 rounded transition-colors"
@@ -586,6 +586,32 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
             </DialogFooter>
           </form>
         </div>
+      </DialogContent>
+    </Dialog>
+
+    {/* 편집 취소 확인 모달 */}
+    <Dialog open={showCancelConfirm} onOpenChange={setShowCancelConfirm}>
+      <DialogContent className="sm:max-w-[400px] z-[10010]">
+        <DialogHeader>
+          <DialogTitle>수정 취소</DialogTitle>
+          <DialogDescription>
+            작성 중인 내용이 있습니다. 정말 취소하시겠습니까?
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter className="gap-2 sm:gap-0">
+          <button
+            onClick={() => setShowCancelConfirm(false)}
+            className="px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors text-sm font-medium"
+          >
+            계속 수정
+          </button>
+          <button
+            onClick={() => { setShowCancelConfirm(false); onClose(); }}
+            className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm font-medium"
+          >
+            취소하기
+          </button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
 

@@ -22,6 +22,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogFooter,
+  DialogHeader,
   DialogTitle,
   VisuallyHidden,
 } from './ui/dialog';
@@ -68,6 +69,7 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
   const [isRelatedIssuesModalOpen, setIsRelatedIssuesModalOpen] = useState(false);
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const filePickerOpenRef = useRef(false);
 
@@ -225,15 +227,14 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
       return;
     }
     if (formData.title || formData.description) {
-      if (window.confirm('작성 중인 내용이 있습니다. 정말 취소하시겠습니까?')) {
-        onClose();
-      }
+      setShowCancelConfirm(true);
     } else {
       onClose();
     }
   };
 
   return (
+    <>
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open && isSubmitting) return; if (!open) handleCancel(); }}>
       <DialogContent
         className="max-w-[95vw] md:max-w-5xl max-h-[95vh] md:max-h-[90vh] overflow-y-auto z-[10005] mx-2 md:mx-auto"
@@ -585,6 +586,33 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
         </div>
       </DialogContent>
     </Dialog>
+
+    {/* 작성 취소 확인 모달 */}
+    <Dialog open={showCancelConfirm} onOpenChange={setShowCancelConfirm}>
+      <DialogContent className="sm:max-w-[400px] z-[10010]">
+        <DialogHeader>
+          <DialogTitle>작성 취소</DialogTitle>
+          <DialogDescription>
+            작성 중인 내용이 있습니다. 정말 취소하시겠습니까?
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter className="gap-2 sm:gap-0">
+          <button
+            onClick={() => setShowCancelConfirm(false)}
+            className="px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors text-sm font-medium"
+          >
+            계속 작성
+          </button>
+          <button
+            onClick={() => { setShowCancelConfirm(false); onClose(); }}
+            className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm font-medium"
+          >
+            취소하기
+          </button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+    </>
   );
 };
 

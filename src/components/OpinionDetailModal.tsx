@@ -1,4 +1,5 @@
 import React from 'react';
+import { toast } from 'react-toastify';
 import { File, Download, User, Calendar } from 'lucide-react';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
@@ -30,7 +31,7 @@ const OpinionDetailModal: React.FC<OpinionDetailModalProps> = ({ isOpen, onClose
       window.open(attachment.url, '_blank');
     } else {
       // 실제 다운로드 기능은 백엔드 연동 시 구현
-      alert(`파일 다운로드: ${attachment.name}\n(실제 다운로드 기능은 구현되지 않았습니다.)`);
+      toast.info(`'${attachment.name}' 파일의 다운로드 기능은 준비 중입니다.`);
     }
   };
 
