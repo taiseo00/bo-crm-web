@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useSearchParams } from 'react-router-dom';
 import { AppProvider, useApp } from './context/AppContext';
 import { ReactQueryProvider } from './providers/ReactQueryProvider';
 import Sidebar from './components/Sidebar';
@@ -28,7 +28,19 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
 // 메인 레이아웃 컴포넌트
 const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
   const { openIssueId, setOpenIssueId } = useApp();
+
+  // 이메일 링크 ?issue=123 → 이슈 상세 모달 자동 오픈
+  useEffect(() => {
+    const issueParam = searchParams.get('issue');
+    if (issueParam) {
+      setOpenIssueId(issueParam);
+      const next = new URLSearchParams(searchParams);
+      next.delete('issue');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setOpenIssueId, setSearchParams]);
 
   const getPageTitle = () => {
     const path = window.location.pathname.replace('/cms', '') || '/dashboard';
