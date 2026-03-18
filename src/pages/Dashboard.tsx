@@ -387,12 +387,7 @@ const Dashboard: React.FC = () => {
               <div className="p-4 border-b border-gray-100 bg-water-teal-50">
                 <div className="flex items-center space-x-2">
                   <CalendarIcon className="w-5 h-5 text-water-teal-600" />
-                  <h3 className="text-lg font-semibold text-gray-800">내가 참조된 이슈</h3>
-                  {userAssignedIssues.length > 0 && (
-                    <span className="ml-auto px-2 py-1 text-xs font-bold bg-water-teal-600 text-white rounded-full">
-                      {userAssignedIssues.length}
-                    </span>
-                  )}
+                  <h3 className="text-lg font-semibold text-gray-800">최근 내가 참조된 이슈</h3>
                 </div>
               </div>
               <div className="p-4 flex-1 overflow-y-auto max-h-[400px]">
