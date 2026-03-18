@@ -66,8 +66,8 @@ interface AppProviderProps {
 
 function loadUserFromStorage(): User | null {
   try {
-    const token = sessionStorage.getItem('token');
-    const savedUser = sessionStorage.getItem('user');
+    const token = localStorage.getItem('token');
+    const savedUser = localStorage.getItem('user');
     if (!token || !savedUser || savedUser === 'undefined') return null;
     return JSON.parse(savedUser) as User;
   } catch {
@@ -101,7 +101,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     }
   }, []);
 
-  // 로그인 유지 시 user/list에서 roleDisplay, userSid 갱신 (sessionStorage 복원 사용자는 누락될 수 있음)
+  // 로그인 유지 시 user/list에서 roleDisplay, userSid 갱신 (localStorage 복원 사용자는 누락될 수 있음)
   useEffect(() => {
     if (!user?.id) return;
     const needsRefresh = !user.roleDisplay || user.userSid == null;
@@ -121,7 +121,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
               ...(apiRole && { roleDisplay: apiRole }),
               ...(sid != null && { userSid: sid }),
             };
-            sessionStorage.setItem('user', JSON.stringify(updated));
+            localStorage.setItem('user', JSON.stringify(updated));
             return updated;
           });
         }
@@ -210,7 +210,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
       const token = res.accessToken;
       if (!token) return false;
 
-      sessionStorage.setItem('token', token);
+      localStorage.setItem('token', token);
 
       // /gateway/sis-api-op/user/list 호출하여 userName으로 프로필 매핑
       let user: User = {
@@ -249,9 +249,9 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
       }
 
       setUser(user);
-      sessionStorage.setItem('user', JSON.stringify(user));
+      localStorage.setItem('user', JSON.stringify(user));
       if (password) {
-        sessionStorage.setItem(`itm_password_${user.id}`, password);
+        localStorage.setItem(`itm_password_${user.id}`, password);
       }
       return true;
     } catch {
@@ -262,9 +262,9 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
   const logout = () => {
     closeNotificationSse();
     setUser(null);
-    sessionStorage.removeItem('user');
-    sessionStorage.removeItem('token');
-    sessionStorage.removeItem('refreshToken');
+    localStorage.removeItem('user');
+    localStorage.removeItem('token');
+    localStorage.removeItem('refreshToken');
     window.location.href = '/cms/login';
   };
 
@@ -554,11 +554,11 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
       closeNotificationSse();
       return;
     }
-    const token = sessionStorage.getItem('token');
+    const token = localStorage.getItem('token');
     if (!token) {
       // 로그인 직후 effect가 token 저장보다 먼저 실행될 수 있음 → 짧은 지연 후 재시도
       const t = setTimeout(() => {
-        const retryToken = sessionStorage.getItem('token');
+        const retryToken = localStorage.getItem('token');
         if (retryToken) {
           subscribeNotificationSse(retryToken, createSseCallback(user));
         }
@@ -629,7 +629,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
       console.warn('[이메일 연동] userSid가 없어 로컬만 업데이트합니다.');
       const updatedUser = { ...user, linkedEmail: email };
       setUser(updatedUser);
-      sessionStorage.setItem('user', JSON.stringify(updatedUser));
+      localStorage.setItem('user', JSON.stringify(updatedUser));
       return;
     }
     try {
@@ -652,7 +652,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
       });
       const updatedUser = { ...user, email, linkedEmail: email };
       setUser(updatedUser);
-      sessionStorage.setItem('user', JSON.stringify(updatedUser));
+      localStorage.setItem('user', JSON.stringify(updatedUser));
     } catch (err) {
       console.error('[이메일 연동] API 호출 실패:', err);
       throw err;
@@ -681,7 +681,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
         if (sid != null) {
           const updatedUser = { ...user, userSid: sid };
           setUser(updatedUser);
-          sessionStorage.setItem('user', JSON.stringify(updatedUser));
+          localStorage.setItem('user', JSON.stringify(updatedUser));
           userSid = sid;
           console.log('[비밀번호 변경] userSid 조회 성공:', userSid);
         }
