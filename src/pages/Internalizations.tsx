@@ -240,14 +240,14 @@ const Internalizations: React.FC = () => {
       >
         {/* 테이블 헤더 */}
         <div className="bg-gray-50 border-b border-gray-200">
-          <div className="grid grid-cols-12 gap-4 px-4 md:px-6 py-3 md:py-4 text-xs md:text-sm font-semibold text-gray-600 uppercase tracking-wide">
+          <div className="grid grid-cols-12 gap-2 md:gap-4 px-3 md:px-6 py-3 md:py-4 text-xs md:text-sm font-semibold text-gray-600 uppercase tracking-wide">
             <div className="col-span-1 hidden md:block">이슈ID</div>
-            <div className="col-span-6 md:col-span-4">제목</div>
+            <div className="col-span-7 md:col-span-4">제목</div>
             <div className="col-span-2 hidden md:block">등록자</div>
             <div className="col-span-2 md:col-span-1">우선순위</div>
-            <div className="col-span-2 md:col-span-1">댓글</div>
-            <div className="col-span-2 md:col-span-1">등록일</div>
-            <div className="col-span-2 md:col-span-1">수정일</div>
+            <div className="hidden md:block md:col-span-1">댓글</div>
+            <div className="hidden md:block md:col-span-1">등록일</div>
+            <div className="col-span-3 md:col-span-1">수정일</div>
             <div className="col-span-1 hidden xl:block">상태</div>
           </div>
         </div>
@@ -258,7 +258,7 @@ const Internalizations: React.FC = () => {
             {filteredTickets.map((ticket, index) => (
               <motion.div
                 key={ticket.id}
-                className="grid grid-cols-12 gap-4 px-4 md:px-6 py-3 md:py-4 hover:bg-gray-50 cursor-pointer transition-colors"
+                className="grid grid-cols-12 gap-2 md:gap-4 px-3 md:px-6 py-3 md:py-4 hover:bg-gray-50 cursor-pointer transition-colors"
                 onClick={() => {
                   setSelectedIssueId(ticket.issueId);
                   setIsModalOpen(true);
@@ -273,9 +273,8 @@ const Internalizations: React.FC = () => {
                 </div>
 
                 {/* 제목 */}
-                <div className="col-span-6 md:col-span-4 flex items-center min-w-0">
+                <div className="col-span-7 md:col-span-4 flex items-center min-w-0">
                   <div className="flex items-center gap-2 flex-1 min-w-0">
-                    <div className={`w-2 h-2 md:w-2.5 md:h-2.5 rounded-full flex-shrink-0 ${getPriorityColor(ticket.priority)}`} />
                     <div className="flex-1 min-w-0">
                       <h3 className="text-xs md:text-sm font-semibold text-gray-800 hover:text-water-blue-600 transition-colors truncate">
                         {ticket.issueTitle}
@@ -305,26 +304,27 @@ const Internalizations: React.FC = () => {
                 <div className="col-span-2 md:col-span-1 flex items-center">
                   <div className="flex items-center gap-1">
                     <div className={`w-2 h-2 rounded-full ${getPriorityColor(ticket.priority)}`} />
-                    <span className="text-xs md:text-sm text-gray-700 hidden sm:inline">{getPriorityText(ticket.priority)}</span>
+                    <span className="text-xs md:text-sm text-gray-700">{getPriorityText(ticket.priority)}</span>
                   </div>
                 </div>
 
                 {/* 댓글 갯수 */}
-                <div className="col-span-2 md:col-span-1 flex items-center">
+                <div className="hidden md:flex md:col-span-1 items-center">
                   <span className="text-xs md:text-sm text-gray-700">{ticket.commentCount ?? 0}개</span>
                 </div>
 
                 {/* 등록일 */}
-                <div className="col-span-2 md:col-span-1 flex items-center">
+                <div className="hidden md:flex md:col-span-1 items-center">
                   <span className="text-xs md:text-sm text-gray-600">
                     {format(new Date(ticket.createdAt), 'yyyy-MM-dd', { locale: ko })}
                   </span>
                 </div>
 
                 {/* 수정일 */}
-                <div className="col-span-2 md:col-span-1 flex items-center">
-                  <span className="text-xs md:text-sm text-gray-600 font-medium">
-                    {format(new Date(ticket.updatedAt), 'yyyy-MM-dd', { locale: ko })}
+                <div className="col-span-3 md:col-span-1 flex items-center">
+                  <span className="text-xs text-gray-600 font-medium">
+                    <span className="md:hidden">{format(new Date(ticket.updatedAt), 'MM/dd', { locale: ko })}</span>
+                    <span className="hidden md:inline">{format(new Date(ticket.updatedAt), 'yyyy-MM-dd', { locale: ko })}</span>
                   </span>
                 </div>
 
