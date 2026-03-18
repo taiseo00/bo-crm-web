@@ -165,9 +165,9 @@ const Calendar: React.FC<CalendarProps> = ({ issues, user }) => {
   const weekDays = ['일', '월', '화', '수', '목', '금', '토'];
 
   return (
-    <div ref={containerRef} className="min-w-0">
+    <div ref={containerRef} className="min-w-0 flex-1 flex flex-col min-h-0">
       <motion.div
-        className="bg-white rounded-xl shadow-sm border border-gray-100 flex flex-col min-w-0"
+        className="bg-white rounded-xl shadow-sm border border-gray-100 flex flex-col min-w-0 flex-1 min-h-0"
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.3 }}
@@ -222,9 +222,8 @@ const Calendar: React.FC<CalendarProps> = ({ issues, user }) => {
         ))}
       </div>
 
-      {/* 날짜 그리드 */}
-      <div className="grid grid-cols-7 flex-1">
-        {calendarDays.map((date, index) => {
+      {/* 날짜 그리드 (남은 세로 공간 채움) */}
+      <div className="grid grid-cols-7 flex-1 min-h-0 [grid-auto-rows:minmax(0,1fr)]">        {calendarDays.map((date, index) => {
           const isCurrentMonth = isSameMonth(date, currentDate);
           const isToday = isSameDay(date, today);
           const issueCount = getIssueCount(date);
@@ -234,7 +233,7 @@ const Calendar: React.FC<CalendarProps> = ({ issues, user }) => {
             <motion.div
               key={date.toISOString()}
               className={`
-                aspect-square p-1 border-r border-b border-gray-100 min-w-0 overflow-hidden
+                p-1 border-r border-b border-gray-100 min-w-0 overflow-hidden min-h-[2rem]
                 ${!isCurrentMonth ? 'bg-gray-50' : 'bg-white'}
                 ${weekend && isCurrentMonth && !isToday ? 'bg-gray-50/50' : ''}
                 ${isToday ? 'bg-water-blue-100 ring-2 ring-water-blue-400 ring-offset-1 shadow-md' : ''}
@@ -248,53 +247,55 @@ const Calendar: React.FC<CalendarProps> = ({ issues, user }) => {
               transition={{ delay: index * 0.01 }}
               onClick={() => handleDateClick(date)}
             >
-              {/* 날짜 숫자 */}
-              <span
-                className={`
-                  text-xs font-medium mb-0.5
-                  ${!isCurrentMonth ? 'text-gray-300' : ''}
-                  ${isToday ? 'text-water-blue-700 font-bold' : 'text-gray-700'}
-                  ${weekend && isCurrentMonth && !isToday ? 'text-gray-500' : ''}
-                `}
-              >
-                {format(date, 'd')}
-              </span>
-              
-              {/* 오늘 표시 */}
-              {isToday && (
-                <span className="text-[8px] font-semibold text-water-blue-700 leading-none">
-                  오늘
+              <div className="flex flex-col items-center justify-center w-full h-full text-center">
+                {/* 날짜 숫자 */}
+                <span
+                  className={`
+                    text-xs font-medium
+                    ${!isCurrentMonth ? 'text-gray-300' : ''}
+                    ${isToday ? 'text-water-blue-700 font-bold' : 'text-gray-700'}
+                    ${weekend && isCurrentMonth && !isToday ? 'text-gray-500' : ''}
+                  `}
+                >
+                  {format(date, 'd')}
                 </span>
-              )}
+                
+                {/* 오늘 표시 */}
+                {isToday && (
+                  <span className="text-[8px] font-semibold text-water-blue-700 leading-none">
+                    오늘
+                  </span>
+                )}
 
-              {/* 이슈 표시: 컨테이너가 좁으면 점만, 넓으면 개수 배지 */}
-              {issueCount > 0 && (
-                <>
-                  {!showCount && (
-                    <span
-                      className={`
-                        w-2 h-2 rounded-full flex-shrink-0
-                        ${issueCount <= 2 ? 'bg-blue-500' : issueCount <= 5 ? 'bg-orange-500' : 'bg-red-500'}
-                      `}
-                      aria-label={`이슈 ${issueCount}개`}
-                    />
-                  )}
-                  {showCount && (
-                    <motion.span
-                      className={`
-                        inline-flex items-center justify-center
-                        ${getCountColor(issueCount)}
-                        text-xs font-bold px-1.5 py-0.5 rounded-full min-w-0 max-w-full
-                      `}
-                      initial={{ scale: 0 }}
-                      animate={{ scale: 1 }}
-                      transition={{ delay: index * 0.01 + 0.1 }}
-                    >
-                      <span className="truncate">{issueCount}개</span>
-                    </motion.span>
-                  )}
-                </>
-              )}
+                {/* 이슈 표시: 컨테이너가 좁으면 점만, 넓으면 개수 배지 */}
+                {issueCount > 0 && (
+                  <>
+                    {!showCount && (
+                      <span
+                        className={`
+                          w-2 h-2 rounded-full flex-shrink-0 mt-0.5
+                          ${issueCount <= 2 ? 'bg-blue-500' : issueCount <= 5 ? 'bg-orange-500' : 'bg-red-500'}
+                        `}
+                        aria-label={`이슈 ${issueCount}개`}
+                      />
+                    )}
+                    {showCount && (
+                      <motion.span
+                        className={`
+                          inline-flex items-center justify-center mt-0.5
+                          ${getCountColor(issueCount)}
+                          text-xs font-bold px-1.5 py-0.5 rounded-full min-w-0 max-w-full
+                        `}
+                        initial={{ scale: 0 }}
+                        animate={{ scale: 1 }}
+                        transition={{ delay: index * 0.01 + 0.1 }}
+                      >
+                        <span className="truncate">{issueCount}개</span>
+                      </motion.span>
+                    )}
+                  </>
+                )}
+              </div>
             </motion.div>
           );
         })}

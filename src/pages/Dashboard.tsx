@@ -322,50 +322,50 @@ const Dashboard: React.FC = () => {
             transition={{ delay: 0.4, duration: 0.5 }}
           >
             <div 
-              className="bg-white rounded-xl p-2 sm:p-4 shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer"
+              className="bg-white rounded-xl p-2 sm:p-4 shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer flex items-center justify-center min-h-[88px]"
               onClick={() => navigate('/issues')}
             >
-              <div className="flex flex-col items-center">
+              <div className="flex flex-col items-center justify-center">
                 <FileText className="w-4 h-4 sm:w-5 sm:h-5 text-water-blue-600 mb-1 sm:mb-2" />
                 <p className="text-lg sm:text-2xl font-bold text-gray-800">{stats.total}</p>
                 <span className="text-[10px] sm:text-xs text-gray-500 text-center leading-tight">총 이슈</span>
               </div>
             </div>
             <div 
-              className="bg-white rounded-xl p-2 sm:p-4 shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer"
+              className="bg-white rounded-xl p-2 sm:p-4 shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer flex items-center justify-center min-h-[88px]"
               onClick={() => navigate('/issues?status=PENDING')}
             >
-              <div className="flex flex-col items-center">
+              <div className="flex flex-col items-center justify-center">
                 <Clock className="w-4 h-4 sm:w-5 sm:h-5 text-yellow-600 mb-1 sm:mb-2" />
                 <p className="text-lg sm:text-2xl font-bold text-gray-800">{stats.pending}</p>
                 <span className="text-[10px] sm:text-xs text-gray-500 text-center leading-tight">이슈 제기</span>
               </div>
             </div>
             <div 
-              className="bg-white rounded-xl p-2 sm:p-4 shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer"
+              className="bg-white rounded-xl p-2 sm:p-4 shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer flex items-center justify-center min-h-[88px]"
               onClick={() => navigate('/issues?status=IN_PROGRESS')}
             >
-              <div className="flex flex-col items-center">
+              <div className="flex flex-col items-center justify-center">
                 <TrendingUp className="w-4 h-4 sm:w-5 sm:h-5 text-blue-600 mb-1 sm:mb-2" />
                 <p className="text-lg sm:text-2xl font-bold text-gray-800">{stats.inProgress}</p>
                 <span className="text-[10px] sm:text-xs text-gray-500 text-center leading-tight">처리중</span>
               </div>
             </div>
             <div 
-              className="bg-white rounded-xl p-2 sm:p-4 shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer"
+              className="bg-white rounded-xl p-2 sm:p-4 shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer flex items-center justify-center min-h-[88px]"
               onClick={() => navigate('/meetings')}
             >
-              <div className="flex flex-col items-center">
+              <div className="flex flex-col items-center justify-center">
                 <Clock className="w-4 h-4 sm:w-5 sm:h-5 text-purple-600 mb-1 sm:mb-2" />
                 <p className="text-lg sm:text-2xl font-bold text-gray-800">{stats.meeting}</p>
                 <span className="text-[10px] sm:text-xs text-gray-500 text-center leading-tight">회의 예정</span>
               </div>
             </div>
             <div 
-              className="bg-white rounded-xl p-2 sm:p-4 shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer"
+              className="bg-white rounded-xl p-2 sm:p-4 shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer flex items-center justify-center min-h-[88px]"
               onClick={() => navigate('/internalizations')}
             >
-              <div className="flex flex-col items-center">
+              <div className="flex flex-col items-center justify-center">
                 <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5 text-green-600 mb-1 sm:mb-2" />
                 <p className="text-lg sm:text-2xl font-bold text-gray-800">{stats.resolved}</p>
                 <span className="text-[10px] sm:text-xs text-gray-500 text-center leading-tight">완료된 이슈</span>
@@ -374,14 +374,16 @@ const Dashboard: React.FC = () => {
           </motion.div>
         </motion.div>
 
-        {/* 주요 섹션: 2열 레이아웃 */}
+        {/* 주요 섹션: 3열 레이아웃 */}
         <motion.div
-          className="grid grid-cols-1 lg:grid-cols-3 gap-4"
+          className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch"
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.5, duration: 0.5 }}
         >
-          {/* 왼쪽: 나에게 할당된 이슈 (강조) */}
+          {/* 왼쪽 열: 내가 참조된 이슈 + 내가 제기한 이슈 */}
+          <div className="flex flex-col gap-4">
+          {/* 내가 참조된 이슈 - 5건 고정 */}
           {user && (
             <div className="bg-white rounded-xl shadow-sm border-2 border-water-teal-200 flex flex-col">
               <div className="p-4 border-b border-gray-100 bg-water-teal-50">
@@ -390,7 +392,7 @@ const Dashboard: React.FC = () => {
                   <h3 className="text-lg font-semibold text-gray-800">최근 내가 참조된 이슈</h3>
                 </div>
               </div>
-              <div className="p-4 flex-1 overflow-y-auto max-h-[400px]">
+              <div className="p-4">
                 {userAssignedIssues.length > 0 ? (
                   <div className="space-y-2">
                     {userAssignedIssues.map(issue => (
@@ -429,9 +431,68 @@ const Dashboard: React.FC = () => {
             </div>
           )}
 
-          {/* 중앙: 최근 이슈 (긴급 이슈 포함) */}
-          <div className="lg:col-span-1 bg-white rounded-xl shadow-sm border border-gray-100">
-            <div className="p-4 border-b border-gray-100 flex items-center justify-between">
+          {/* 내가 제기한 이슈 */}
+          {user && (
+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 flex flex-col">
+              <div className="p-4 border-b border-gray-100">
+                <div className="flex items-center space-x-2">
+                  <FileText className="w-5 h- text-water-blue-600" />
+                  <h3 className="text-lg font-semibold text-gray-800">내가 제기한 이슈</h3>
+                </div>
+              </div>
+              <div className="p-4 flex-1 overflow-y-auto max-h-[300px]">
+                {userReportedIssues.length > 0 ? (
+                  <div className="space-y-2">
+                    {userReportedIssues.map(issue => (
+                      <div
+                        key={issue.id}
+                        className="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors cursor-pointer"
+                        onClick={() => {
+                          setSelectedIssueId(issue.id);
+                          setIsModalOpen(true);
+                        }}
+                      >
+                        <div className="flex items-center space-x-2 flex-1 min-w-0">
+                          <FileText className="w-4 h-4 text-water-blue-600 flex-shrink-0" />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium text-gray-800 truncate">{issue.title}</p>
+                            <p className="text-xs text-gray-500">
+                              {format(new Date(issue.createdAt), 'yyyy-MM-dd', { locale: ko })}
+                            </p>
+                          </div>
+                        </div>
+                        <span
+                          className={`px-2 py-1 text-xs font-medium rounded-full flex-shrink-0 ${
+                            issue.status === IssueStatus.PENDING
+                              ? 'bg-yellow-100 text-yellow-800'
+                              : issue.status === IssueStatus.IN_PROGRESS
+                              ? 'bg-blue-100 text-blue-800'
+                              : issue.status === IssueStatus.MEETING
+                              ? 'bg-purple-100 text-purple-800'
+                              : 'bg-green-100 text-green-800'
+                          }`}
+                        >
+                          {getStatusText(issue.status)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-6">
+                    <FileText className="w-10 h-10 text-gray-300 mx-auto mb-2" />
+                    <p className="text-gray-500 text-sm">제기한 이슈가 없습니다.</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+          </div>
+
+          {/* 중앙 열: 최근 이슈 + 회의 안건 */}
+          <div className="flex flex-col gap-4">
+          {/* 최근 이슈 - 4건 고정 */}
+          <div className="lg:col-span-1 bg-white rounded-xl shadow-sm border border-gray-100 flex flex-col">
+            <div className="p-4 border-b border-gray-100 flex items-center justify-between flex-shrink-0">
               <h3 className="text-lg font-semibold text-gray-800">최근 이슈</h3>
               <button
                 type="button"
@@ -499,99 +560,30 @@ const Dashboard: React.FC = () => {
             </div>
           </div>
 
-          {/* 오른쪽: 캘린더 */}
-          <div className="lg:col-span-1">
-            <Calendar issues={visibleIssues} user={user} />
-          </div>
-        </motion.div>
-
-        {/* 하단: 기타 섹션 */}
-        <motion.div
-          className="grid grid-cols-1 lg:grid-cols-3 gap-4"
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.6, duration: 0.5 }}
-        >
-          {/* 내가 제기한 이슈 */}
-          {user && (
-            <div className="bg-white rounded-xl shadow-sm border border-gray-100 flex flex-col">
-              <div className="p-4 border-b border-gray-100">
-                <div className="flex items-center space-x-2">
-                  <FileText className="w-5 h-5 text-water-blue-600" />
-                  <h3 className="text-lg font-semibold text-gray-800">내가 제기한 이슈</h3>
-                </div>
-              </div>
-              <div className="p-4 flex-1 overflow-y-auto max-h-[300px]">
-                {userReportedIssues.length > 0 ? (
-                  <div className="space-y-2">
-                    {userReportedIssues.map(issue => (
-                      <div
-                        key={issue.id}
-                        className="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors cursor-pointer"
-                        onClick={() => {
-                          setSelectedIssueId(issue.id);
-                          setIsModalOpen(true);
-                        }}
-                      >
-                        <div className="flex items-center space-x-2 flex-1 min-w-0">
-                          <FileText className="w-4 h-4 text-water-blue-600 flex-shrink-0" />
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium text-gray-800 truncate">{issue.title}</p>
-                            <p className="text-xs text-gray-500">
-                              {format(new Date(issue.createdAt), 'yyyy-MM-dd', { locale: ko })}
-                            </p>
-                          </div>
-                        </div>
-                        <span
-                          className={`px-2 py-1 text-xs font-medium rounded-full flex-shrink-0 ${
-                            issue.status === IssueStatus.PENDING
-                              ? 'bg-yellow-100 text-yellow-800'
-                              : issue.status === IssueStatus.IN_PROGRESS
-                              ? 'bg-blue-100 text-blue-800'
-                              : issue.status === IssueStatus.MEETING
-                              ? 'bg-purple-100 text-purple-800'
-                              : 'bg-green-100 text-green-800'
-                          }`}
-                        >
-                          {getStatusText(issue.status)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-center py-6">
-                    <FileText className="w-10 h-10 text-gray-300 mx-auto mb-2" />
-                    <p className="text-gray-500 text-sm">제기한 이슈가 없습니다.</p>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* 주간 회의 안건 */}
+          {/* 회의 안건 - 3건 고정 */}
           <div 
-            className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-100 cursor-pointer hover:shadow-md transition-shadow"
+            className="bg-white rounded-xl shadow-sm border border-gray-100 cursor-pointer hover:shadow-md transition-shadow flex flex-col min-w-0"
             onClick={() => navigate('/meetings')}
           >
-            <div className="p-4 border-b border-gray-100 flex items-center justify-between">
+            <div className="p-4 border-b border-gray-100 flex items-center justify-between flex-shrink-0">
               <h3 className="text-lg font-semibold text-gray-800">회의 안건</h3>
               <span className="text-xs text-gray-500 hover:text-purple-600 transition-colors">전체 보기 →</span>
             </div>
-            <div className="p-4">
+            <div className="p-4 flex-1 min-w-0">
               {upcomingMeetings.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="grid grid-cols-3 gap-2 min-w-0">
                   {upcomingMeetings.map((agenda) => (
                     <div 
                       key={agenda.id} 
-                      className="p-3 bg-purple-50 border border-purple-200 rounded-lg hover:bg-purple-100 transition-colors cursor-pointer"
+                      className="p-3 bg-purple-50 border border-purple-200 rounded-lg hover:bg-purple-100 transition-colors cursor-pointer min-w-0 overflow-hidden"
                       onClick={(e) => {
                         e.stopPropagation();
                         setSelectedIssueId(agenda.issueId);
                         setIsModalOpen(true);
                       }}
                     >
-                      <p className="text-sm font-medium text-gray-800 mb-1 line-clamp-2">{agenda.issueTitle}</p>
-                      <p className="text-xs text-gray-600">
+                      <p className="text-sm font-medium text-gray-800 mb-1 line-clamp-2 break-words">{agenda.issueTitle}</p>
+                      <p className="text-xs text-gray-600 truncate">
                         {format(new Date(agenda.meetingDate), 'yyyy.MM.dd', { locale: ko })}
                       </p>
                     </div>
@@ -601,6 +593,12 @@ const Dashboard: React.FC = () => {
                 <p className="text-sm text-gray-500 text-center py-4">예정된 회의 안건이 없습니다.</p>
               )}
             </div>
+          </div>
+          </div>
+
+          {/* 오른쪽: 캘린더 (빈 공간 채우도록 전체 높이 사용) */}
+          <div className="lg:col-span-1 flex flex-col min-h-0">
+            <Calendar issues={visibleIssues} user={user} />
           </div>
         </motion.div>
       </div>
