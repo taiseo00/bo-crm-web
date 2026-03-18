@@ -41,7 +41,7 @@ const RelatedIssuesModal: React.FC<RelatedIssuesModalProps> = ({
     queryKey: ['issues', 'list', 'related'],
     queryFn: async () => {
       const res = await issuesApi.getList();
-      return parseArray<{ issueSid: number; title: string; shortDescription?: string; statusCode: number | string; priority: number; userId: string; referenceIds?: string[]; createdAt: string; reopen?: boolean }>(res.data);
+      return parseArray<{ issueSid: number; title: string; shortDescription?: string; statusCode: number | string; priority: number; userId: string; referenceIds?: string[]; createdAt: string; updatedAt?: string; reopen?: boolean }>(res.data);
     },
     enabled: isOpen && !!currentUser,
   });
@@ -70,7 +70,7 @@ const RelatedIssuesModal: React.FC<RelatedIssuesModalProps> = ({
       cc: (r.referenceIds ?? []).map((id) => ({ id, name: getUserName(id) || id })),
       readLevel: 'SAWON' as const,
       createdAt: new Date(r.createdAt),
-      updatedAt: new Date(r.createdAt),
+      updatedAt: new Date(r.updatedAt ?? r.createdAt),
       reopened: !!r.reopen,
       category: '',
     })) as Issue[];
@@ -87,24 +87,38 @@ const RelatedIssuesModal: React.FC<RelatedIssuesModalProps> = ({
     );
   };
 
-  // 본인이 확인 가능한 이슈만 필터링
-  const viewableIssues = allIssues.filter(issue => {
-    if (excludeIssueId && issue.id === excludeIssueId) return false; // 자기 자신 제외
-    return canViewIssue(issue);
-  });
+  // 본인이 확인 가능한 이슈만 필터링 + updateAt 순 정렬 (최신 수정일 우선)
+  const viewableIssues = useMemo(() => {
+    const filtered = allIssues.filter(issue => {
+      if (excludeIssueId && issue.id === excludeIssueId) return false; // 자기 자신 제외
+      if (!currentUser) return false;
+      if (currentUser.role === 'super_admin') return true;
+      return (
+        issue.reporterId === currentUser.id ||
+        issue.cc?.some(ccUser => ccUser.id === currentUser.id)
+      );
+    });
+    return [...filtered].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+  }, [allIssues, excludeIssueId, currentUser]);
 
-  // 검색 필터링
-  const filteredIssues = viewableIssues.filter(issue => {
-    if (selectedIssues.includes(issue.id)) return false; // 이미 선택된 것은 제외
-    const searchLower = searchTerm.toLowerCase();
-    return (
-      issue.title.toLowerCase().includes(searchLower) ||
-      stripHtmlAndMarkdown(issue.description ?? '').toLowerCase().includes(searchLower) ||
-      issue.id.toLowerCase().includes(searchLower)
-    );
-  });
+  // 검색 필터링 (updateAt 순 유지)
+  const filteredIssues = useMemo(() => {
+    const filtered = viewableIssues.filter(issue => {
+      if (selectedIssues.includes(issue.id)) return false; // 이미 선택된 것은 제외
+      const searchLower = searchTerm.toLowerCase();
+      return (
+        issue.title.toLowerCase().includes(searchLower) ||
+        stripHtmlAndMarkdown(issue.description ?? '').toLowerCase().includes(searchLower) ||
+        issue.id.toLowerCase().includes(searchLower)
+      );
+    });
+    return filtered; // viewableIssues가 이미 updateAt 순이므로 유지
+  }, [viewableIssues, selectedIssues, searchTerm]);
 
-  const selectedIssuesData = viewableIssues.filter(issue => selectedIssues.includes(issue.id));
+  const selectedIssuesData = useMemo(() => {
+    const selected = viewableIssues.filter(issue => selectedIssues.includes(issue.id));
+    return selected.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+  }, [viewableIssues, selectedIssues]);
 
   const handleAddIssue = (issueId: string) => {
     if (!selectedIssues.includes(issueId)) {
