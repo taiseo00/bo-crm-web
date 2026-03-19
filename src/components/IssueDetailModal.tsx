@@ -905,8 +905,8 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                     className="flex items-center space-x-1 md:space-x-2 px-2 md:px-4 py-1.5 md:py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors font-semibold shadow-sm text-xs md:text-sm"
                   >
                     <RotateCcw className="w-3.5 h-3.5 md:w-4 md:h-4" />
-                    <span className="hidden sm:inline">되돌리기</span>
-                    <span className="sm:hidden">되돌림</span>
+                    <span className="hidden sm:inline">이전 단계로 돌아가기</span>
+                    <span className="sm:hidden">이전 단계</span>
                   </button>
                 )}
                 {/* 주간 회의 안건 등록 버튼 (담당자, 생성자, 대표만) */}
@@ -1601,7 +1601,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <CheckCircle2 className="w-5 h-5 text-orange-600" />
-              대기 상태로 되돌리기 확인
+              이전 단계로 돌아가기 확인
             </DialogTitle>
             <DialogDescription>
               이 이슈을 대기 상태로 되돌리시겠습니까?
@@ -1624,7 +1624,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
               className="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors font-medium flex items-center gap-2"
             >
               <RotateCcw className="w-4 h-4" />
-              되돌리기
+              이전 단계로 돌아가기
             </button>
           </DialogFooter>
         </DialogContent>
