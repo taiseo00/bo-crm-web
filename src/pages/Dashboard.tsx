@@ -14,6 +14,9 @@ import Calendar from '../components/Calendar';
 import IssueDetailModal from '../components/IssueDetailModal';
 import { dashboardApi, issuesApi, meetingsApi, parseArray, parseObject } from '../api';
 
+/** 대시보드가 열려 있을 때 SSE와 무관하게 1분마다 자동 새로고침 */
+const DASHBOARD_REFETCH_INTERVAL_MS = 1 * 60 * 1000;
+
 const Dashboard: React.FC = () => {
   const navigate = useNavigate();
   const { issues, user } = useApp();
@@ -32,6 +35,7 @@ const Dashboard: React.FC = () => {
       return parsed;
     },
     enabled: !!user,
+    refetchInterval: DASHBOARD_REFETCH_INTERVAL_MS,
   });
 
   // API: 이슈 목록 조회 후 권한 필터 적용하여 최근 이슈 4건 (내가 볼 수 있는 이슈만)
@@ -43,6 +47,7 @@ const Dashboard: React.FC = () => {
       return parseArray<{ issueSid: number; userId: string; title: string; statusCode: number | string; referenceIds?: string[]; createdAt: string }>(res.data);
     },
     enabled: !!user,
+    refetchInterval: DASHBOARD_REFETCH_INTERVAL_MS,
   });
 
   // API: /api/issues/dashboard/myissue (내가 참조된 이슈 5건)
@@ -56,6 +61,7 @@ const Dashboard: React.FC = () => {
       return parsed;
     },
     enabled: !!user,
+    refetchInterval: DASHBOARD_REFETCH_INTERVAL_MS,
   });
 
   // API: /api/issues/dashboard/raise (내가 제기한 이슈 1건)
@@ -70,6 +76,7 @@ const Dashboard: React.FC = () => {
       return parsed;
     },
     enabled: !!user,
+    refetchInterval: DASHBOARD_REFETCH_INTERVAL_MS,
   });
 
   // API: /api/issues/meetings (회의 안건 - GET)
@@ -83,6 +90,7 @@ const Dashboard: React.FC = () => {
       return parsed;
     },
     enabled: !!user,
+    refetchInterval: DASHBOARD_REFETCH_INTERVAL_MS,
   });
   const [selectedIssueId, setSelectedIssueId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
