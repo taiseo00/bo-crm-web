@@ -328,11 +328,10 @@ const Internalizations: React.FC = () => {
                   </span>
                 </div>
 
-                {/* 상태 */}
+                {/* 상태 (아이콘만 표시 - 완료된 이슈 페이지라 텍스트 줄바꿈 이슈 방지) */}
                 <div className="col-span-1 hidden xl:flex items-center">
-                  <span className={`px-2 py-1 text-xs font-medium rounded-full border flex items-center gap-1 ${getStatusColor(ticket.finalStatus)}`}>
+                  <span className={`px-2 py-1 text-xs font-medium rounded-full border flex items-center justify-center ${getStatusColor(ticket.finalStatus)}`} title={getStatusText(ticket.finalStatus)}>
                     {getStatusIcon(ticket.finalStatus)}
-                    <span className="hidden 2xl:inline">{getStatusText(ticket.finalStatus)}</span>
                   </span>
                 </div>
               </motion.div>
