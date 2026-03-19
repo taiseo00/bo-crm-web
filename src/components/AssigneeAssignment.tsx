@@ -26,10 +26,20 @@ interface UserItem {
   department: string
 }
 
+/** 이메일·회사 모두 작성된 케이스마트피아 유저만 참조자 선택 대상 */
+const COMPANY_FILTER = '케이스마트피아'
+
 function parseUserList(data: unknown): UserItem[] {
   const raw = parseArray<{ userSid?: number; userId?: string; userName?: string; company?: string; position?: string; email?: string }>(data)
   return raw
     .filter((u) => u.userId || u.userSid != null)
+    .filter((u) => {
+      const company = String(u.company ?? '').replace(/^-$/, '').trim()
+      const email = String(u.email ?? '').replace(/^-$/, '').trim()
+      const hasCompany = company.includes(COMPANY_FILTER)
+      const hasEmail = email.length > 0
+      return hasCompany && hasEmail
+    })
     .map((u) => ({
       id: String(u.userId ?? u.userSid ?? ''),
       name: String(u.userName ?? u.userId ?? ''),
@@ -198,6 +208,7 @@ export function AssigneeAssignment({
               <DialogTitle className="text-lg md:text-xl font-semibold">참조자 선택</DialogTitle>
               <DialogDescription className="mt-0.5 text-xs md:text-sm text-gray-600 hidden sm:block">
                 사용자 목록에서 참조자를 선택하세요. 검색으로 빠르게 찾을 수 있습니다.
+                <br />
                 참조자에게는 이슈 생성 시 이메일이 발송됩니다.
               </DialogDescription>
             </div>
