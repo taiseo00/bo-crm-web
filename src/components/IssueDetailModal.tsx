@@ -41,6 +41,12 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Keyboard, Mousewheel } from 'swiper/modules';
 import DescriptionRenderer from './DescriptionRenderer';
+import type { AxiosError } from 'axios';
+
+function getAxiosResponseStatus(err: unknown): number | undefined {
+  const ax = err as AxiosError | undefined;
+  return ax?.response?.status;
+}
 
 interface IssueDetailModalProps {
   issueId: string | null;
@@ -116,7 +122,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
   }, [categoriesData]);
 
   // API: 이슈 상세 조회 GET /api/issues/{id}
-  const { data: apiDetailRaw, isLoading: isDetailLoading, isFetched: isDetailFetched } = useQuery({
+  const { data: apiDetailRaw, isLoading: isDetailLoading, isFetched: isDetailFetched, isError: isDetailError, error: detailQueryError } = useQuery({
     queryKey: ['issue', 'detail', currentIssueId],
     queryFn: async () => {
       if (!currentIssueId) return null;
@@ -646,7 +652,39 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
       );
     }
 
-    // 쿼리 완료 후에도 이슈가 없는 경우 → 삭제된 이슈/프로젝트 경고 모달
+    // 쿼리 실패: 5xx·네트워크는 서버 오류 안내, 그 외(404 등)는 ‘찾을 수 없음’과 동일 톤
+    if (isDetailError) {
+      const httpStatus = getAxiosResponseStatus(detailQueryError);
+      const isServerSideFailure = httpStatus === undefined || httpStatus >= 500;
+      if (isServerSideFailure) {
+        return (
+          <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
+            <DialogContent className="max-w-sm">
+              <DialogHeader>
+                <DialogTitle className="flex items-center space-x-2 text-red-600">
+                  <AlertCircle className="w-5 h-5 flex-shrink-0" />
+                  <span>이슈를 불러오지 못했습니다</span>
+                </DialogTitle>
+                <DialogDescription className="pt-1 text-gray-600 leading-relaxed">
+                  서버 오류가 발생했습니다. 잠시 후 다시 시도하거나 관리자에게 문의해 주세요.
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter className="mt-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="w-full px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-medium rounded-lg transition-colors"
+                >
+                  확인
+                </button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        );
+      }
+    }
+
+    // 삭제된 이슈/404 또는 성공했으나 본문 없음 → 데이터 없음 안내
     return (
       <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
         <DialogContent className="max-w-sm">
