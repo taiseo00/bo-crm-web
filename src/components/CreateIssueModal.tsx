@@ -29,6 +29,17 @@ import {
 interface CreateIssueModalProps {
   isOpen: boolean;
   onClose: () => void;
+  /** true면 참조자 배정 UI·API 제외 */
+  hideReferenceAssign?: boolean;
+  /** true면 연관 이슈 링크 UI·API 제외 */
+  hideRelatedIssues?: boolean;
+  /** page: 전체 페이지로 표시(모달 아님) */
+  variant?: 'modal' | 'page';
+  /** variant=page일 때 상단 제목(미지정 시 "새 이슈 등록") */
+  customTitle?: string;
+  customSubtitle?: string;
+  /** 등록 API referenceIds에 항상 포함(참조자 고정). id는 로그인 userId(예: gusals072) */
+  fixedReferences?: Array<{ id: string; name: string }>;
 }
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
@@ -48,18 +59,32 @@ const priorityCodeToPriority = (code: number): Priority => {
   return map[code] ?? Priority.MEDIUM;
 };
 
-const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) => {
+const CreateIssueModal: React.FC<CreateIssueModalProps> = ({
+  isOpen,
+  onClose,
+  hideReferenceAssign = false,
+  hideRelatedIssues = false,
+  variant = 'modal',
+  customTitle,
+  customSubtitle,
+  fixedReferences,
+}) => {
   const { user, addIssue } = useApp();
   const queryClient = useQueryClient();
   const isClosingBySubmitRef = useRef(false);
 
   const [editorHeight, setEditorHeight] = useState('480px');
+  const isPage = variant === 'page';
 
   useEffect(() => {
     if (isOpen) {
-      setEditorHeight(window.innerWidth < 768 ? '280px' : '480px');
+      if (isPage) {
+        setEditorHeight(window.innerWidth < 768 ? '200px' : '300px');
+      } else {
+        setEditorHeight(window.innerWidth < 768 ? '280px' : '480px');
+      }
     }
-  }, [isOpen]);
+  }, [isOpen, isPage]);
 
   const [formData, setFormData] = useState({
     title: '',
@@ -116,14 +141,14 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
     if (e.dataTransfer.files?.length) processFiles(e.dataTransfer.files);
   };
 
-  // API: 이슈 목록 (선택된 연관 이슈 표시용)
+  // API: 이슈 목록 (연관 이슈 선택 UI용 — 숨김 시 호출 안 함)
   const { data: listData } = useQuery({
     queryKey: ['issues', 'list', 'create-modal'],
     queryFn: async () => {
       const res = await issuesApi.getList();
       return parseArray<{ issueSid: number; title: string; shortDescription?: string; statusCode: number | string; priority: number; userId: string; referenceIds?: string[]; createdAt: string; reopen?: boolean }>(res.data);
     },
-    enabled: isOpen && !!user,
+    enabled: isOpen && !!user && !hideRelatedIssues,
   });
 
   const userIds = useMemo(() => {
@@ -219,14 +244,27 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
 
     setIsSubmitting(true);
     try {
+      const referenceIdsMerged = [
+        ...(fixedReferences?.map((r) => r.id) ?? []),
+        ...(!hideReferenceAssign ? selectedCC.map((c) => c.id) : []),
+      ];
+      const referenceIdsDeduped = [...new Set(referenceIdsMerged)];
+
+      const ccForLocal = (() => {
+        const list = [...(fixedReferences ?? []), ...(!hideReferenceAssign ? selectedCC : [])];
+        const seen = new Set<string>();
+        return list.filter((c) => (seen.has(c.id) ? false : !!seen.add(c.id)));
+      })();
+
       const res = await issuesApi.register(
         {
           title: formData.title,
           content: formData.description,
           category: formData.category ? Number(formData.category) : (categories[0]?.code ?? 0),
           priority: priorityToCode(formData.priority),
-          referenceIds: selectedCC.length > 0 ? selectedCC.map((c) => c.id) : undefined,
-          relatedIssueIds: selectedRelatedIssues.length > 0 ? selectedRelatedIssues : undefined,
+          referenceIds: referenceIdsDeduped.length > 0 ? referenceIdsDeduped : undefined,
+          relatedIssueIds:
+            !hideRelatedIssues && selectedRelatedIssues.length > 0 ? selectedRelatedIssues : undefined,
         },
         attachments.length > 0 ? attachments : undefined
       );
@@ -245,9 +283,10 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
             ...formData,
             reporterId: user.id,
             reporterName: user.name || '',
-            cc: selectedCC,
+            cc: ccForLocal,
             readLevel: Rank.SAWON,
-            relatedIssues: selectedRelatedIssues.length > 0 ? selectedRelatedIssues : undefined
+            relatedIssues:
+              !hideRelatedIssues && selectedRelatedIssues.length > 0 ? selectedRelatedIssues : undefined,
           },
           String(savedSid)
         );
@@ -276,20 +315,14 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
     }
   };
 
-  return (
-    <>
-    <Dialog open={isOpen} onOpenChange={(open) => { if (!open && isSubmitting) return; if (!open) handleCancel(); }}>
-      <DialogContent
-        className="max-w-[95vw] md:max-w-5xl max-h-[95vh] md:max-h-[90vh] overflow-y-auto z-[10005]"
-        overlayOpacity={0.5}
-        preventCloseRef={filePickerOpenRef}
-      >
-        <VisuallyHidden>
-          <DialogTitle>새 이슈 등록</DialogTitle>
-          <DialogDescription>새로운 이슈를 등록하고 관리하세요.</DialogDescription>
-        </VisuallyHidden>
-        
-        <div className="relative p-4 md:p-6">
+  const formBody = (
+        <div
+          className={
+            isPage
+              ? 'relative px-4 py-3 sm:px-6 sm:py-4 max-w-3xl mx-auto w-full'
+              : 'relative p-4 md:p-6'
+          }
+        >
           {/* 등록 중일 때 모달 내용 위 반투명 오버레이 - 클릭 차단 피드백 */}
           {isSubmitting && (
             <div
@@ -298,14 +331,30 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
             />
           )}
           {/* 헤더 */}
-          <div className="mb-4 md:mb-6">
-            <h2 className="text-xl md:text-2xl font-bold text-gray-800">새 이슈 등록</h2>
-            <p className="text-gray-500 text-sm mt-0.5 hidden sm:block">새로운 이슈를 등록하고 관리하세요.</p>
+          <div className={isPage ? 'mb-3 sm:mb-4' : 'mb-4 md:mb-6'}>
+            <h2
+              className={
+                isPage
+                  ? 'text-lg sm:text-xl font-bold text-gray-800'
+                  : 'text-xl md:text-2xl font-bold text-gray-800'
+              }
+            >
+              {customTitle ?? '새 이슈 등록'}
+            </h2>
+            <p
+              className={
+                isPage
+                  ? 'text-gray-500 text-xs sm:text-sm mt-0.5'
+                  : 'text-gray-500 text-sm mt-0.5 hidden sm:block'
+              }
+            >
+              {customSubtitle ?? '새로운 이슈를 등록하고 관리하세요.'}
+            </p>
           </div>
 
           {/* 등록 중 프로그레스바 */}
           {isSubmitting && (
-            <div className="relative z-20 mb-6 space-y-2">
+            <div className={isPage ? 'relative z-20 mb-4 space-y-1.5' : 'relative z-20 mb-6 space-y-2'}>
               <div className="flex items-center gap-2 text-sm text-water-blue-600">
                 <Loader2 className="w-4 h-4 animate-spin" />
                 <span>이슈를 등록하고 있습니다...</span>
@@ -317,10 +366,16 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
           )}
 
           {/* 폼 */}
-          <form onSubmit={handleSubmit} className="space-y-4 md:space-y-6">
+          <form
+            onSubmit={handleSubmit}
+            className={isPage ? 'space-y-3 sm:space-y-4' : 'space-y-4 md:space-y-6'}
+          >
             {/* 제목 */}
             <div>
-              <label htmlFor="title" className="block text-sm font-semibold text-gray-700 mb-2">
+              <label
+                htmlFor="title"
+                className={isPage ? 'block text-xs sm:text-sm font-semibold text-gray-700 mb-1.5' : 'block text-sm font-semibold text-gray-700 mb-2'}
+              >
                 제목 <span className="text-red-500">*</span>
               </label>
               <input
@@ -330,15 +385,17 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
                 value={formData.title}
                 onChange={handleInputChange}
                 placeholder="이슈 제목을 입력하세요"
-                className={`w-full px-4 py-3 md:py-2 text-base md:text-sm border rounded-lg focus:ring-2 focus:ring-water-blue-500 focus:border-transparent outline-none transition-all ${
-                  errors.title ? 'border-red-500' : 'border-gray-300'
-                }`}
+                className={`w-full border rounded-lg focus:ring-2 focus:ring-water-blue-500 focus:border-transparent outline-none transition-all ${
+                  isPage ? 'px-3 py-2 text-sm' : 'px-4 py-3 md:py-2 text-base md:text-sm'
+                } ${errors.title ? 'border-red-500' : 'border-gray-300'}`}
               />
               {errors.title && <p className="text-red-500 text-sm mt-1">{errors.title}</p>}
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
+              <label
+                className={isPage ? 'block text-xs sm:text-sm font-semibold text-gray-700 mb-1.5' : 'block text-sm font-semibold text-gray-700 mb-2'}
+              >
                 설명 <span className="text-red-500">*</span>
               </label>
               <div className={errors.description ? 'ring-2 ring-red-500 rounded-lg' : ''}>
@@ -373,12 +430,22 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
                 document.body
               )}
             <div data-file-attach-button="true">
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
-                <Paperclip className="w-4 h-4 inline mr-2" />
+              <label
+                className={
+                  isPage
+                    ? 'block text-xs sm:text-sm font-semibold text-gray-700 mb-1.5'
+                    : 'block text-sm font-semibold text-gray-700 mb-2'
+                }
+              >
+                <Paperclip className={`inline mr-2 ${isPage ? 'w-3.5 h-3.5 sm:w-4 sm:h-4' : 'w-4 h-4'}`} />
                 첨부 파일
               </label>
               <div
-                className={`relative border-2 border-dashed rounded-lg p-4 md:p-6 text-center transition-colors min-h-[90px] md:min-h-[120px] ${
+                className={`relative border-2 border-dashed rounded-lg text-center transition-colors ${
+                  isPage
+                    ? 'p-3 sm:p-4 min-h-[72px] sm:min-h-[88px]'
+                    : 'p-4 md:p-6 min-h-[90px] md:min-h-[120px]'
+                } ${
                   isDragOver
                     ? 'border-water-blue-500 bg-water-blue-50'
                     : 'border-gray-300 hover:border-water-blue-500'
@@ -398,8 +465,12 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
                   className="absolute inset-0 w-full h-full z-10 cursor-pointer focus:outline-none focus:ring-2 focus:ring-water-blue-500 focus:ring-inset rounded-lg"
                 />
                 <div className="pointer-events-none relative z-0">
-                  <Upload className={`w-8 h-8 md:w-10 md:h-10 mx-auto mb-1.5 md:mb-2 ${isDragOver ? 'text-water-blue-500' : 'text-gray-400'}`} />
-                  <p className={`text-sm mb-1 ${isDragOver ? 'text-water-blue-600 font-medium' : 'text-gray-600'}`}>
+                  <Upload
+                    className={`mx-auto ${isPage ? 'w-7 h-7 sm:w-8 sm:h-8 mb-1' : 'w-8 h-8 md:w-10 md:h-10 mb-1.5 md:mb-2'} ${isDragOver ? 'text-water-blue-500' : 'text-gray-400'}`}
+                  />
+                  <p
+                    className={`${isPage ? 'text-xs sm:text-sm' : 'text-sm'} mb-1 ${isDragOver ? 'text-water-blue-600 font-medium' : 'text-gray-600'}`}
+                  >
                     {isDragOver ? '파일을 여기에 놓으세요' : (
                       <><span className="hidden sm:inline">파일을 클릭하거나 드래그하여 추가</span><span className="sm:hidden">탭하여 파일 추가</span></>
                     )}
@@ -450,10 +521,13 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className={isPage ? 'grid grid-cols-1 sm:grid-cols-2 gap-3' : 'grid grid-cols-1 md:grid-cols-2 gap-4'}>
               {/* 우선순위 */}
               <div>
-                <label htmlFor="priority" className="block text-sm font-semibold text-gray-700 mb-2">
+                <label
+                  htmlFor="priority"
+                  className={isPage ? 'block text-xs sm:text-sm font-semibold text-gray-700 mb-1.5' : 'block text-sm font-semibold text-gray-700 mb-2'}
+                >
                   우선순위
                 </label>
                 <select
@@ -461,7 +535,9 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
                   name="priority"
                   value={formData.priority}
                   onChange={handleInputChange}
-                  className="w-full px-4 py-3 md:py-2 text-base md:text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-water-blue-500 focus:border-transparent outline-none transition-all bg-white"
+                  className={`w-full border border-gray-300 rounded-lg focus:ring-2 focus:ring-water-blue-500 focus:border-transparent outline-none transition-all bg-white ${
+                    isPage ? 'px-3 py-2 text-sm' : 'px-4 py-3 md:py-2 text-base md:text-sm'
+                  }`}
                 >
                   <option value={Priority.LOW}>낮음</option>
                   <option value={Priority.MEDIUM}>보통</option>
@@ -472,7 +548,10 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
 
               {/* 카테고리 */}
               <div>
-                <label htmlFor="category" className="block text-sm font-semibold text-gray-700 mb-2">
+                <label
+                  htmlFor="category"
+                  className={isPage ? 'block text-xs sm:text-sm font-semibold text-gray-700 mb-1.5' : 'block text-sm font-semibold text-gray-700 mb-2'}
+                >
                   카테고리 <span className="text-red-500">*</span>
                 </label>
                 <select
@@ -480,9 +559,9 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
                   name="category"
                   value={formData.category}
                   onChange={handleInputChange}
-                  className={`w-full px-4 py-3 md:py-2 text-base md:text-sm border rounded-lg focus:ring-2 focus:ring-water-blue-500 focus:border-transparent outline-none transition-all bg-white ${
-                    errors.category ? 'border-red-500' : 'border-gray-300'
-                  }`}
+                  className={`w-full border rounded-lg focus:ring-2 focus:ring-water-blue-500 focus:border-transparent outline-none transition-all bg-white ${
+                    isPage ? 'px-3 py-2 text-sm' : 'px-4 py-3 md:py-2 text-base md:text-sm'
+                  } ${errors.category ? 'border-red-500' : 'border-gray-300'}`}
                 >
                   <option value="">카테고리 선택</option>
                   {categories.map(cat => (
@@ -493,6 +572,8 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
               </div>
             </div>
 
+            {!hideReferenceAssign && (
+            <>
             {/* 참조자 배정 */}
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">
@@ -539,7 +620,11 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
               isOpen={isAssigneeModalOpen}
               onClose={() => setIsAssigneeModalOpen(false)}
             />
+            </>
+            )}
 
+            {!hideRelatedIssues && (
+            <>
             {/* 연관 이슈 링크 */}
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">
@@ -603,21 +688,37 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
               onSelectionChange={setSelectedRelatedIssues}
               currentUser={user}
             />
+            </>
+            )}
 
             {/* 버튼 그룹 */}
-            <DialogFooter className="pt-4 border-t border-gray-200 flex flex-col-reverse sm:flex-row gap-2 sm:gap-0 sm:justify-end">
+            <DialogFooter
+              className={
+                isPage
+                  ? 'pt-3 border-t border-gray-200 flex flex-col-reverse sm:flex-row gap-2 sm:justify-end sm:gap-3'
+                  : 'pt-4 border-t border-gray-200 flex flex-col-reverse sm:flex-row gap-2 sm:gap-0 sm:justify-end'
+              }
+            >
               <button
                 type="button"
                 onClick={handleCancel}
                 disabled={isSubmitting}
-                className="w-full sm:w-auto flex items-center justify-center px-6 py-3 sm:py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                className={
+                  isPage
+                    ? 'w-full sm:w-auto flex items-center justify-center px-4 py-2 text-sm border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-transparent'
+                    : 'w-full sm:w-auto flex items-center justify-center px-6 py-3 sm:py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-transparent'
+                }
               >
                 취소
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full sm:w-auto flex items-center justify-center space-x-2 px-6 py-3 sm:py-2 bg-water-blue-600 text-white rounded-lg hover:bg-water-blue-700 transition-colors font-medium disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:bg-water-blue-600"
+                className={
+                  isPage
+                    ? 'w-full sm:w-auto flex items-center justify-center space-x-2 px-4 py-2 text-sm bg-water-blue-600 text-white rounded-lg hover:bg-water-blue-700 transition-colors font-medium disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:bg-water-blue-600'
+                    : 'w-full sm:w-auto flex items-center justify-center space-x-2 px-6 py-3 sm:py-2 bg-water-blue-600 text-white rounded-lg hover:bg-water-blue-700 transition-colors font-medium disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:bg-water-blue-600'
+                }
               >
                 {isSubmitting ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -629,8 +730,29 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onClose }) 
             </DialogFooter>
           </form>
         </div>
-      </DialogContent>
-    </Dialog>
+  );
+
+  return (
+    <>
+      {variant === 'page' ? (
+        <div className="bg-white min-h-screen pb-6">
+          {formBody}
+        </div>
+      ) : (
+        <Dialog open={isOpen} onOpenChange={(open) => { if (!open && isSubmitting) return; if (!open) handleCancel(); }}>
+          <DialogContent
+            className="max-w-[95vw] md:max-w-5xl max-h-[95vh] md:max-h-[90vh] overflow-y-auto z-[10005]"
+            overlayOpacity={0.5}
+            preventCloseRef={filePickerOpenRef}
+          >
+            <VisuallyHidden>
+              <DialogTitle>새 이슈 등록</DialogTitle>
+              <DialogDescription>새로운 이슈를 등록하고 관리하세요.</DialogDescription>
+            </VisuallyHidden>
+            {formBody}
+          </DialogContent>
+        </Dialog>
+      )}
 
     {/* 작성 취소 확인 모달 */}
     <Dialog open={showCancelConfirm} onOpenChange={setShowCancelConfirm}>

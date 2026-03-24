@@ -10,6 +10,7 @@ import IssueDetailModal from './components/IssueDetailModal';
 import LoginPage from './pages/LoginPage';
 import Dashboard from './pages/Dashboard';
 import IssueList from './pages/IssueList';
+import AsPage from './pages/AsPage';
 import MeetingAgendas from './pages/MeetingAgendas';
 import Internalizations from './pages/Internalizations';
 import NotFound from './pages/NotFound';
@@ -111,6 +112,18 @@ function App() {
                     <MainLayout>
                       <IssueList />
                     </MainLayout>
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* AS 전용 페이지: 사이드바·헤더 없음 */}
+              <Route
+                path="/as"
+                element={
+                  <ProtectedRoute>
+                    <div className="min-h-screen bg-gray-50">
+                      <AsPage />
+                    </div>
                   </ProtectedRoute>
                 }
               />
