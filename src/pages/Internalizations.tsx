@@ -100,21 +100,26 @@ const Internalizations: React.FC = () => {
   const getReporterId = (r: CompleteItem) =>
     r.userId ?? r.createdBy ?? r.reporterId ?? r.user_id ?? r.created_by ?? r.reporter_id ?? r.user?.userId ?? r.user?.user_id ?? '';
 
-  // 완료된 이슈 목록 변환 (statusCode 20=COMPLETED만)
+  // 완료된 이슈 목록 변환 (일반 완료 20 · AS 완료 22)
   const closedTickets = useMemo(() => {
     if (completeData.length) {
       return completeData
-        .filter((r) => r.statusCode === StatusCode.COMPLETED)
+        .filter(
+          (r) =>
+            r.statusCode === StatusCode.COMPLETED || r.statusCode === StatusCode.AS_COMPLETE
+        )
         .map((r) => {
           const reporterId = getReporterId(r);
           const reporterName = r.user?.userName ?? r.user?.user_name ?? r.user_name ?? (getUserName(reporterId) || reporterId || '-');
           const sid = r.issueSid ?? r.id ?? r.sid ?? 0;
+          const finalStatus =
+            r.statusCode === StatusCode.AS_COMPLETE ? IssueStatus.AS_COMPLETE : IssueStatus.RESOLVED;
           return {
             id: String(sid),
             issueId: String(sid),
             issueTitle: r.title,
             issueDescription: r.shortDescription ?? '',
-            finalStatus: 'RESOLVED' as const,
+            finalStatus,
             updatedAt: r.updatedAt ?? r.createdAt,
             commentCount: Array.isArray(r.comments) ? r.comments.length : 0,
             priority: (r.priority === 3 ? 'URGENT' : r.priority === 2 ? 'HIGH' : r.priority === 1 ? 'MEDIUM' : 'LOW') as Priority,
@@ -169,6 +174,8 @@ const Internalizations: React.FC = () => {
     switch (status) {
       case IssueStatus.RESOLVED:
         return 'bg-green-100 text-green-800 border-green-300';
+      case IssueStatus.AS_COMPLETE:
+        return 'bg-teal-100 text-teal-900 border-teal-300';
       default:
         return 'bg-gray-100 text-gray-800 border-gray-300';
     }
@@ -180,6 +187,8 @@ const Internalizations: React.FC = () => {
     switch (status) {
       case IssueStatus.RESOLVED:
         return <CheckCircle2 className="w-4 h-4" />;
+      case IssueStatus.AS_COMPLETE:
+        return <CheckCircle2 className="w-4 h-4 text-teal-700" />;
       default:
         return <FileText className="w-4 h-4" />;
     }
