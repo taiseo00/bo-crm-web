@@ -264,6 +264,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
   const [showRevertToPendingModal, setShowRevertToPendingModal] = useState(false);
   const [showReopenModal, setShowReopenModal] = useState(false);
   const [showCompleteConfirmModal, setShowCompleteConfirmModal] = useState(false);
+  const [showAsCompleteConfirmModal, setShowAsCompleteConfirmModal] = useState(false);
   const [showCancelMeetingModal, setShowCancelMeetingModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [relatedIssuesSlideIndex, setRelatedIssuesSlideIndex] = useState(0);
@@ -302,6 +303,7 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
       setShowRevertToPendingModal(false);
       setShowReopenModal(false);
       setShowCompleteConfirmModal(false);
+      setShowAsCompleteConfirmModal(false);
       setShowEditModal(false);
       setShowCompletionAnimation(false);
       setShowDeleteSuccessAnimation(false);
@@ -482,8 +484,14 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
     }, 1500); // "완료되었습니다!" 메시지 표시 시간 (더 빠르게)
   };
 
-  const handleAsCompleteClick = async () => {
+  const handleAsCompleteClick = () => {
     if (!issue || issue.status !== IssueStatus.AS_REQUEST) return;
+    setShowAsCompleteConfirmModal(true);
+  };
+
+  const handleAsCompleteConfirm = async () => {
+    if (!issue || issue.status !== IssueStatus.AS_REQUEST) return;
+    setShowAsCompleteConfirmModal(false);
     try {
       await issuesApi.completeAs(issue.id);
       updateIssueStatus(issue.id, IssueStatus.AS_COMPLETE);
@@ -1570,6 +1578,41 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
             >
               <CheckCircle2 className="w-4 h-4" />
               완료하기
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* AS 완료 확인 모달 */}
+      <Dialog open={showAsCompleteConfirmModal} onOpenChange={setShowAsCompleteConfirmModal}>
+        <DialogContent className="sm:max-w-[500px] z-[10002]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <CheckCircle2 className="w-5 h-5 text-teal-600" />
+              AS 완료
+            </DialogTitle>
+            <DialogDescription>
+              정말 AS를 완료하시겠습니까?
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-2">
+            <p className="text-sm text-amber-800 font-medium">이 작업은 되돌릴 수 없습니다.</p>
+          </div>
+          <DialogFooter>
+            <button
+              type="button"
+              onClick={() => setShowAsCompleteConfirmModal(false)}
+              className="px-4 py-2 text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors font-medium"
+            >
+              취소
+            </button>
+            <button
+              type="button"
+              onClick={handleAsCompleteConfirm}
+              className="px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 transition-colors font-medium flex items-center gap-2"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              AS 완료하기
             </button>
           </DialogFooter>
         </DialogContent>
