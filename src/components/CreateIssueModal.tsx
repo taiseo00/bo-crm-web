@@ -5,7 +5,7 @@ import { toast } from 'react-toastify';
 import { useApp } from '../context/AppContext';
 import { issuesApi, parseArray } from '../api';
 import { invalidateOnStatusChange } from '../query/invalidateDashboard';
-import { Priority, Rank, statusCodeToStatus, type Issue } from '../types';
+import { IssueStatus, Priority, Rank, StatusCode, statusCodeToStatus, type Issue } from '../types';
 import { useUserNames } from '../hooks/useUserNames';
 
 interface CategoryItem {
@@ -40,6 +40,8 @@ interface CreateIssueModalProps {
   customSubtitle?: string;
   /** 등록 API referenceIds에 항상 포함(참조자 고정). id는 로그인 userId(예: gusals072) */
   fixedReferences?: Array<{ id: string; name: string }>;
+  /** 생략 시 일반 이슈 제기(0). AS 페이지에서는 StatusCode.AS_REQUEST(21) */
+  initialStatusCode?: number;
 }
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
@@ -68,6 +70,7 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({
   customTitle,
   customSubtitle,
   fixedReferences,
+  initialStatusCode,
 }) => {
   const { user, addIssue } = useApp();
   const queryClient = useQueryClient();
@@ -262,6 +265,7 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({
           content: formData.description,
           category: formData.category ? Number(formData.category) : (categories[0]?.code ?? 0),
           priority: priorityToCode(formData.priority),
+          ...(initialStatusCode != null ? { statusCode: initialStatusCode } : {}),
           referenceIds: referenceIdsDeduped.length > 0 ? referenceIdsDeduped : undefined,
           relatedIssueIds:
             !hideRelatedIssues && selectedRelatedIssues.length > 0 ? selectedRelatedIssues : undefined,
@@ -287,6 +291,9 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({
             readLevel: Rank.SAWON,
             relatedIssues:
               !hideRelatedIssues && selectedRelatedIssues.length > 0 ? selectedRelatedIssues : undefined,
+            ...(initialStatusCode === StatusCode.AS_REQUEST
+              ? { initialStatus: IssueStatus.AS_REQUEST }
+              : {}),
           },
           String(savedSid)
         );

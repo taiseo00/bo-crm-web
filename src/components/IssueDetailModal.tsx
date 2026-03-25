@@ -590,6 +590,12 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
         return 'bg-purple-100 text-purple-800 border-purple-300';
       case IssueStatus.RESOLVED:
         return 'bg-green-100 text-green-800 border-green-300';
+      case IssueStatus.AS_REQUEST:
+        return 'bg-amber-100 text-amber-900 border-amber-300';
+      case IssueStatus.AS_COMPLETE:
+        return 'bg-teal-100 text-teal-900 border-teal-300';
+      case IssueStatus.REOPENED:
+        return 'bg-orange-100 text-orange-800 border-orange-300';
       default:
         return 'bg-gray-100 text-gray-800 border-gray-300';
     }

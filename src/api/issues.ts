@@ -85,6 +85,8 @@ export const issuesApi = {
       content: string;
       category: number;
       priority: number;
+      /** 생략 시 0(이슈 제기). AS 페이지 등에서 21(AS 요청) */
+      statusCode?: number;
       referenceIds?: string[];
       relatedIssueIds?: string[];
     },
