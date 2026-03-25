@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import CreateIssueModal from '../components/CreateIssueModal';
+import { StatusCode } from '../types';
 
 /** AS 등록 이슈에 고정 참조 배정 (API referenceIds = 로그인 userId) */
 const AS_FIXED_REFERENCES: Array<{ id: string; name: string }> = [
@@ -22,6 +23,7 @@ const AsPage: React.FC = () => {
       hideRelatedIssues
       customTitle="AS 이슈 등록"
       fixedReferences={AS_FIXED_REFERENCES}
+      initialStatusCode={StatusCode.AS_REQUEST}
     />
   );
 };

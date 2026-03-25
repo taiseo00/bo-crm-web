@@ -19,7 +19,10 @@ interface AppContextType {
 
   // Issues
   issues: Issue[];
-  addIssue: (issue: Omit<Issue, 'id' | 'createdAt' | 'updatedAt' | 'status'>, issueId: string) => void;
+  addIssue: (
+    issue: Omit<Issue, 'id' | 'createdAt' | 'updatedAt' | 'status'> & { initialStatus?: IssueStatus },
+    issueId: string
+  ) => void;
   updateIssue: (issueId: string, issueData: Partial<Issue>) => void;
   deleteIssue: (issueId: string) => void;
   updateIssueStatus: (issueId: string, status: IssueStatus, closedReason?: string) => void;
@@ -268,11 +271,20 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     window.location.href = '/cms/login';
   };
 
-  const addIssue = (issueData: Omit<Issue, 'id' | 'createdAt' | 'updatedAt' | 'status' | 'cc' | 'readLevel'> & { cc?: Array<{ id: string; name: string }>; readLevel: Rank }, issueId: string) => {
+  const addIssue = (
+    issueData: Omit<Issue, 'id' | 'createdAt' | 'updatedAt' | 'status' | 'cc' | 'readLevel'> & {
+      cc?: Array<{ id: string; name: string }>;
+      readLevel: Rank;
+      /** AS 등록 등 초기 상태(미지정 시 이슈 제기) */
+      initialStatus?: IssueStatus;
+    },
+    issueId: string
+  ) => {
+    const { initialStatus, ...rest } = issueData;
     const newIssue: Issue = {
-      ...issueData,
+      ...rest,
       id: issueId,
-      status: IssueStatus.PENDING,
+      status: initialStatus ?? IssueStatus.PENDING,
       cc: issueData.cc || [],
       readLevel: issueData.readLevel,
       createdAt: new Date(),
