@@ -1,5 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { IssueStatus, Priority, statusCodeToStatus, getIssueStatusLabel, type Issue } from '../types';
 import { issuesApi, parseArray } from '../api';
@@ -17,15 +18,47 @@ const priorityCodeToPriority = (code: number): Priority => {
   return map[code] ?? Priority.MEDIUM;
 };
 
+const STATUS_FILTER_KEYS = new Set([
+  'all',
+  'PENDING',
+  'IN_PROGRESS',
+  'MEETING',
+  'reopened',
+  'AS_REQUEST',
+  'AS_COMPLETE',
+]);
+
 const IssueList: React.FC = () => {
   const [selectedIssueId, setSelectedIssueId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const { issues: contextIssues, user } = useApp();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [searchTerm, setSearchTerm] = useState('');
-  const [filterStatus, setFilterStatus] = useState<string>('all');
+  const [filterStatus, setFilterStatus] = useState<string>(() => {
+    try {
+      const s = new URLSearchParams(window.location.search).get('status');
+      return s && STATUS_FILTER_KEYS.has(s) ? s : 'all';
+    } catch {
+      return 'all';
+    }
+  });
   const [filterPriority, setFilterPriority] = useState<string>('all');
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
+
+  useEffect(() => {
+    const s = searchParams.get('status');
+    if (s && STATUS_FILTER_KEYS.has(s)) setFilterStatus(s);
+    else if (!s) setFilterStatus('all');
+  }, [searchParams]);
+
+  const setStatusFilter = (status: string) => {
+    setFilterStatus(status);
+    const next = new URLSearchParams(searchParams);
+    if (status === 'all') next.delete('status');
+    else next.set('status', status);
+    setSearchParams(next, { replace: true });
+  };
 
   // API: 이슈 목록 (검색어 있으면 검색 API)
   const { data: listData } = useQuery({
@@ -116,6 +149,10 @@ const IssueList: React.FC = () => {
         return 'bg-purple-100 text-purple-800 border-purple-300';
       case IssueStatus.RESOLVED:
         return 'bg-green-100 text-green-800 border-green-300';
+      case IssueStatus.AS_REQUEST:
+        return 'bg-amber-100 text-amber-900 border-amber-300';
+      case IssueStatus.AS_COMPLETE:
+        return 'bg-teal-100 text-teal-900 border-teal-300';
       default:
         return 'bg-gray-100 text-gray-800 border-gray-300';
     }
@@ -162,7 +199,7 @@ const IssueList: React.FC = () => {
   // 모든 필터 초기화
   const resetFilters = () => {
     setSearchTerm('');
-    setFilterStatus('all');
+    setStatusFilter('all');
     setFilterPriority('all');
   };
 
@@ -267,10 +304,10 @@ const IssueList: React.FC = () => {
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-2">상태</label>
                 <div className="flex flex-wrap gap-2">
-                  {['all', 'PENDING', 'IN_PROGRESS', 'MEETING', 'reopened'].map((status) => (
+                  {['all', 'PENDING', 'IN_PROGRESS', 'MEETING', 'reopened', 'AS_REQUEST', 'AS_COMPLETE'].map((status) => (
                     <button
                       key={status}
-                      onClick={() => setFilterStatus(status)}
+                      onClick={() => setStatusFilter(status)}
                       className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
                         filterStatus === status
                           ? 'bg-water-blue-600 text-white shadow-md'
@@ -327,7 +364,7 @@ const IssueList: React.FC = () => {
                         <span>상태:</span>
                         <span className="font-semibold">{getStatusText(filterStatus as IssueStatus)}</span>
                         <button
-                          onClick={() => setFilterStatus('all')}
+                          onClick={() => setStatusFilter('all')}
                           className="ml-1 hover:text-water-blue-900"
                         >
                           <X className="w-3 h-3" />
