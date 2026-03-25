@@ -74,6 +74,10 @@ export const issuesApi = {
   complete: (issueSid: number | string, data?: { reason?: string }) =>
     apiClient.patch(`issues/${issueSid}/complete`, data ?? {}),
 
+  /** AS 요청(21) → AS 완료(22) PATCH /api/issues/{id}/as-complete */
+  completeAs: (issueSid: number | string) =>
+    apiClient.patch(`issues/${issueSid}/as-complete`),
+
   /** I003_IFD_010 - 이슈 등록 (multipart/form-data)
    * request: { title, content, category, priority, referenceIds?, relatedIssueIds? }
    * files: 첨부 파일 (선택, 파일당 최대 10MB)

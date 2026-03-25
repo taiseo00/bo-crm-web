@@ -482,6 +482,26 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
     }, 1500); // "완료되었습니다!" 메시지 표시 시간 (더 빠르게)
   };
 
+  const handleAsCompleteClick = async () => {
+    if (!issue || issue.status !== IssueStatus.AS_REQUEST) return;
+    try {
+      await issuesApi.completeAs(issue.id);
+      updateIssueStatus(issue.id, IssueStatus.AS_COMPLETE);
+      invalidateOnStatusChange(queryClient, issue.id);
+      toast.success('AS가 완료 처리되었습니다.');
+    } catch (err: unknown) {
+      const axiosErr = err as { response?: { status?: number; data?: unknown } };
+      console.error('AS 완료 실패:', err);
+      const msg =
+        axiosErr.response?.data &&
+        typeof axiosErr.response.data === 'object' &&
+        'message' in axiosErr.response.data
+          ? String((axiosErr.response.data as { message?: string }).message)
+          : 'AS 완료 처리에 실패했습니다. 다시 시도해주세요.';
+      toast.error(msg);
+    }
+  };
+
   // 주간 회의 안건으로 이동 (첨언 입력 모달 표시)
   const handleMoveToMeeting = () => {
     if (issue) {
@@ -1349,6 +1369,28 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                         </motion.div>
                       )}
 
+                      {issue.status === IssueStatus.AS_REQUEST &&
+                        user &&
+                        (user.role === 'super_admin' || isReporter() || isUserInCC()) && (
+                          <motion.div
+                            key="as-complete-button"
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -10 }}
+                            transition={{ duration: 0.3 }}
+                            className="flex justify-center"
+                          >
+                            <button
+                              type="button"
+                              onClick={handleAsCompleteClick}
+                              className="flex items-center gap-2 px-6 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 transition-colors"
+                            >
+                              <CheckCircle2 className="w-4 h-4" />
+                              AS 완료
+                            </button>
+                          </motion.div>
+                        )}
+
                       {issue.status === IssueStatus.PENDING && (user?.role === 'super_admin' || isUserInCC() || isReporter()) && (
                         <motion.div
                           key="pending-button"
@@ -1428,6 +1470,9 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                     {issue.status === IssueStatus.RESOLVED && !issue.reopened && '이 이슈은 완료되었습니다.'}
                     {issue.status === IssueStatus.RESOLVED && issue.reopened && '이 이슈은 재오픈되었습니다.'}
                     {issue.reopened && issue.status !== IssueStatus.RESOLVED && '재오픈된 이슈입니다. 이슈 제기 상태부터 다시 시작합니다.'}
+                    {issue.status === IssueStatus.AS_REQUEST &&
+                      'AS 처리가 끝나면 아래 버튼으로 완료 처리하세요.'}
+                    {issue.status === IssueStatus.AS_COMPLETE && '이 AS 요청은 완료되었습니다.'}
                   </div>
 
                   {/* 회의 안건 첨언 확인 버튼 */}

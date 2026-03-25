@@ -308,7 +308,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
 
   // 이슈 종료 상태인지 확인
   const isClosedStatus = (status: IssueStatus): boolean => {
-    return status === IssueStatus.RESOLVED;
+    return status === IssueStatus.RESOLVED || status === IssueStatus.AS_COMPLETE;
   };
 
   // 이슈를 보관소에 추가하는 함수
@@ -387,7 +387,10 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
         if (status === IssueStatus.MEETING && !updatedIssue.meetingDate) {
           updatedIssue.meetingDate = new Date();
         }
-        if (status === IssueStatus.RESOLVED && !updatedIssue.resolvedDate) {
+        if (
+          (status === IssueStatus.RESOLVED || status === IssueStatus.AS_COMPLETE) &&
+          !updatedIssue.resolvedDate
+        ) {
           updatedIssue.resolvedDate = new Date();
         }
 
