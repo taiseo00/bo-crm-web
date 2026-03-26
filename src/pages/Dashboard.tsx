@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useApp } from '../context/AppContext';
 import { useUserNames } from '../hooks/useUserNames';
 import { IssueStatus, statusCodeToStatus, getIssueStatusLabel } from '../types';
-import { Droplets, FileText, Clock, CheckCircle2, TrendingUp, Calendar as CalendarIcon, Wrench } from 'lucide-react';
+import { Droplets, FileText, Clock, CheckCircle2, TrendingUp, Calendar as CalendarIcon } from 'lucide-react';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { stripHtmlAndMarkdown } from '../utils/stripContent';
@@ -35,8 +35,6 @@ const Dashboard: React.FC = () => {
         totalCount?: number;
         completedCount?: number;
         meetingCount?: number;
-        asRequestCount?: number;
-        asCompleteCount?: number;
       }>(res.data) ?? res.data ?? {};
       const parsed = {
         inProgressCount: 0,
@@ -44,8 +42,6 @@ const Dashboard: React.FC = () => {
         totalCount: 0,
         completedCount: 0,
         meetingCount: 0,
-        asRequestCount: 0,
-        asCompleteCount: 0,
         ...raw,
       };
       if (isDev) console.log('[Dashboard] counts parsed:', parsed);
@@ -166,21 +162,16 @@ const Dashboard: React.FC = () => {
     totalCount: 0,
     completedCount: 0,
     meetingCount: 0,
-    asRequestCount: 0,
-    asCompleteCount: 0,
   };
   const stats = {
     total:
       (apiCounts.myCount ?? 0) +
       apiCounts.inProgressCount +
-      apiCounts.meetingCount +
-      (apiCounts.asRequestCount ?? 0),
+      apiCounts.meetingCount,
     pending: apiCounts.myCount ?? 0,
     inProgress: apiCounts.inProgressCount,
     meeting: apiCounts.meetingCount,
     resolved: apiCounts.completedCount,
-    asRequest: apiCounts.asRequestCount ?? 0,
-    asComplete: apiCounts.asCompleteCount ?? 0,
   };
 
   // 이슈 종합 카운트 로깅 (디버깅용)
@@ -191,7 +182,7 @@ const Dashboard: React.FC = () => {
         stats: { total: stats.total, pending: stats.pending, inProgress: stats.inProgress, meeting: stats.meeting, resolved: stats.resolved },
       });
     }
-  }, [isDev, countsData, apiCounts.totalCount, apiCounts.myCount, apiCounts.inProgressCount, apiCounts.meetingCount, apiCounts.completedCount, apiCounts.asRequestCount, apiCounts.asCompleteCount]);
+  }, [isDev, countsData, apiCounts.totalCount, apiCounts.myCount, apiCounts.inProgressCount, apiCounts.meetingCount, apiCounts.completedCount]);
 
   // 최근 이슈: 이슈 목록 API에서 내가 볼 수 있는 이슈만 필터 후 최근 4건
   const recentIssues = useMemo(() => {
@@ -363,7 +354,7 @@ const Dashboard: React.FC = () => {
 
           {/* 통계 카드 (축소) */}
           <motion.div
-            className="lg:col-span-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3"
+            className="lg:col-span-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3"
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.4, duration: 0.5 }}
@@ -414,21 +405,6 @@ const Dashboard: React.FC = () => {
                   <CountUp end={stats.meeting} duration={3} />
                 </p>
                 <span className="text-[10px] sm:text-xs text-gray-500 text-center leading-tight">회의 예정</span>
-              </div>
-            </div>
-            <div 
-              className="bg-white rounded-xl p-2 sm:p-4 shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer flex items-center justify-center min-h-[88px]"
-              onClick={() => navigate('/issues?status=AS_REQUEST')}
-            >
-              <div className="flex flex-col items-center justify-center">
-                <Wrench className="w-4 h-4 sm:w-5 sm:h-5 text-amber-600 mb-1 sm:mb-2" />
-                <p className="text-lg sm:text-2xl font-bold text-gray-800">
-                  <CountUp end={stats.asRequest} duration={3} />
-                </p>
-                <span className="text-[10px] sm:text-xs text-gray-500 text-center leading-tight">AS 요청</span>
-                <span className="text-[9px] text-gray-400 text-center leading-tight mt-0.5">
-                  완료 {stats.asComplete}건
-                </span>
               </div>
             </div>
             <div 
