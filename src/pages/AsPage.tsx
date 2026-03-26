@@ -1,23 +1,28 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import CreateIssueModal from '../components/CreateIssueModal';
 import { StatusCode } from '../types';
 
 /** AS 등록 이슈에 고정 참조 배정 (API referenceIds = 로그인 userId) */
 const AS_FIXED_REFERENCES: Array<{ id: string; name: string }> = [
-  { id: 'taiseo', name: '민태서' },
+//  { id: 'taiseo', name: '민태서' },
+  { id: 'gusals072', name: '김현민' },
 ];
 
 /**
- * /as — 이슈 등록(참조자 배정·연관 이슈 링크 제외)
+ * /as — 비로그인 접수(참조자·연관 이슈 UI 제외, POST /api/issues/register/guest)
  */
 const AsPage: React.FC = () => {
   const navigate = useNavigate();
+  const [sessionKey, setSessionKey] = useState(0);
 
   return (
     <CreateIssueModal
+      key={sessionKey}
       isOpen
-      onClose={() => navigate('/issues')}
+      onClose={() => navigate('/login')}
+      onGuestSuccess={() => setSessionKey((k) => k + 1)}
+      guestMode
       variant="page"
       hideReferenceAssign
       hideRelatedIssues

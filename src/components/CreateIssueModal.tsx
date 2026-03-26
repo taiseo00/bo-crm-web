@@ -42,9 +42,21 @@ interface CreateIssueModalProps {
   fixedReferences?: Array<{ id: string; name: string }>;
   /** 생략 시 일반 이슈 제기(0). AS 페이지에서는 StatusCode.AS_REQUEST(21) */
   initialStatusCode?: number;
+  /** 비로그인 전용: `issues/register/guest` 호출, 신고자 정보 입력 */
+  guestMode?: boolean;
+  /** 비로그인 등록 성공 시 (폼 리마운트 등) */
+  onGuestSuccess?: () => void;
 }
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
+
+/** 숫자만 추출해 `000-0000-0000` 형태로 표시 (최대 11자리) */
+function formatKoreanMobileInput(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 11);
+  if (digits.length <= 3) return digits;
+  if (digits.length <= 7) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+  return `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
+}
 
 const priorityToCode = (p: Priority): number => {
   const map = {
@@ -71,6 +83,8 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({
   customSubtitle,
   fixedReferences,
   initialStatusCode,
+  guestMode = false,
+  onGuestSuccess,
 }) => {
   const { user, addIssue } = useApp();
   const queryClient = useQueryClient();
@@ -97,7 +111,15 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({
   });
 
   const [attachments, setAttachments] = useState<File[]>([]);
-  const [errors, setErrors] = useState<{ title?: string; description?: string; category?: string; attachments?: string }>({});
+  const [errors, setErrors] = useState<{
+    title?: string;
+    description?: string;
+    category?: string;
+    attachments?: string;
+    reporterName?: string;
+    reporterContact?: string;
+  }>({});
+  const [guestInfo, setGuestInfo] = useState({ name: '', phone: '', email: '' });
   const [selectedCC, setSelectedCC] = useState<Array<{ id: string; name: string }>>([]);
   const [selectedRelatedIssues, setSelectedRelatedIssues] = useState<string[]>([]);
   const [isAssigneeModalOpen, setIsAssigneeModalOpen] = useState(false);
@@ -151,7 +173,7 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({
       const res = await issuesApi.getList();
       return parseArray<{ issueSid: number; title: string; shortDescription?: string; statusCode: number | string; priority: number; userId: string; referenceIds?: string[]; createdAt: string; reopen?: boolean }>(res.data);
     },
-    enabled: isOpen && !!user && !hideRelatedIssues,
+    enabled: isOpen && (!!user || guestMode) && !hideRelatedIssues,
   });
 
   const userIds = useMemo(() => {
@@ -212,6 +234,7 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({
       setIsAssigneeModalOpen(false);
       setIsRelatedIssuesModalOpen(false);
       setIsSubmitting(false);
+      setGuestInfo({ name: '', phone: '', email: '' });
     }
   }, [isOpen]);
 
@@ -236,6 +259,14 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({
     if (!formData.category) {
       newErrors.category = '카테고리를 선택해주세요.';
     }
+    if (guestMode) {
+      if (!guestInfo.name.trim()) {
+        newErrors.reporterName = '이름을 입력해주세요.';
+      }
+      if (!guestInfo.phone.trim() && !guestInfo.email.trim()) {
+        newErrors.reporterContact = '연락처(전화 또는 이메일) 중 하나 이상을 입력해주세요.';
+      }
+    }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -243,10 +274,42 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validateForm() || !user) return;
+    if (!validateForm()) return;
+    if (!guestMode && !user) return;
 
     setIsSubmitting(true);
     try {
+      if (guestMode) {
+        const refMerged = [
+          ...(fixedReferences?.map((r) => r.id) ?? []),
+          ...(!hideReferenceAssign ? selectedCC.map((c) => c.id) : []),
+        ];
+        const refDeduped = [...new Set(refMerged)];
+        await issuesApi.registerGuest(
+          {
+            title: formData.title,
+            content: formData.description,
+            category: formData.category ? Number(formData.category) : (categories[0]?.code ?? 0),
+            priority: priorityToCode(formData.priority),
+            reporterName: guestInfo.name.trim(),
+            reporterPhone: guestInfo.phone.trim() || undefined,
+            reporterEmail: guestInfo.email.trim() || undefined,
+            ...(initialStatusCode != null ? { statusCode: initialStatusCode } : {}),
+            referenceIds: refDeduped.length > 0 ? refDeduped : undefined,
+          },
+          attachments.length > 0 ? attachments : undefined
+        );
+        toast.success(
+          attachments.length > 0
+            ? `접수되었습니다. (첨부 ${attachments.length}건)`
+            : '접수되었습니다. 담당자가 확인 후 연락드립니다.'
+        );
+        isClosingBySubmitRef.current = true;
+        onGuestSuccess?.();
+        setIsSubmitting(false);
+        return;
+      }
+
       const referenceIdsMerged = [
         ...(fixedReferences?.map((r) => r.id) ?? []),
         ...(!hideReferenceAssign ? selectedCC.map((c) => c.id) : []),
@@ -315,7 +378,10 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({
       onClose();
       return;
     }
-    if (formData.title || formData.description) {
+    const hasGuestDraft =
+      guestMode &&
+      (guestInfo.name.trim() || guestInfo.phone.trim() || guestInfo.email.trim());
+    if (formData.title || formData.description || hasGuestDraft) {
       setShowCancelConfirm(true);
     } else {
       onClose();
@@ -355,9 +421,81 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({
                   : 'text-gray-500 text-sm mt-0.5 hidden sm:block'
               }
             >
-              {customSubtitle ?? '새로운 이슈를 등록하고 관리하세요.'}
+              {guestMode
+                ? '로그인 없이 접수합니다. 이름과 연락처(전화 또는 이메일)를 입력해 주세요.'
+                : (customSubtitle ?? '새로운 이슈를 등록하고 관리하세요.')}
             </p>
           </div>
+
+          {guestMode && (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/90 p-4 mb-4 space-y-3">
+              <p className="text-xs sm:text-sm text-amber-950 font-medium">비로그인 접수</p>
+              <div className="space-y-3">
+                <div>
+                  <label htmlFor="guestName" className={isPage ? 'block text-xs sm:text-sm font-semibold text-gray-700 mb-1.5' : 'block text-sm font-semibold text-gray-700 mb-2'}>
+                    이름 <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    id="guestName"
+                    type="text"
+                    value={guestInfo.name}
+                    onChange={(e) => {
+                      setGuestInfo((prev) => ({ ...prev, name: e.target.value }));
+                      setErrors((prev) => ({ ...prev, reporterName: undefined }));
+                    }}
+                    autoComplete="name"
+                    className={`w-full border rounded-lg focus:ring-2 focus:ring-water-blue-500 outline-none ${
+                      isPage ? 'px-3 py-2 text-sm' : 'px-4 py-2'
+                    } ${errors.reporterName ? 'border-red-500' : 'border-gray-300'}`}
+                    placeholder="성함 또는 업체명"
+                  />
+                  {errors.reporterName && <p className="text-red-500 text-sm mt-1">{errors.reporterName}</p>}
+                </div>
+                <div className={isPage ? 'grid grid-cols-1 sm:grid-cols-2 gap-3' : 'grid grid-cols-1 md:grid-cols-2 gap-3'}>
+                  <div>
+                    <label htmlFor="guestPhone" className={isPage ? 'block text-xs sm:text-sm font-semibold text-gray-700 mb-1.5' : 'block text-sm font-semibold text-gray-700 mb-2'}>
+                      연락처 (전화)
+                    </label>
+                    <input
+                      id="guestPhone"
+                      type="tel"
+                      inputMode="numeric"
+                      autoComplete="tel"
+                      maxLength={13}
+                      value={guestInfo.phone}
+                      onChange={(e) => {
+                        setGuestInfo((prev) => ({ ...prev, phone: formatKoreanMobileInput(e.target.value) }));
+                        setErrors((prev) => ({ ...prev, reporterContact: undefined }));
+                      }}
+                      className={`w-full border border-gray-300 rounded-lg focus:ring-2 focus:ring-water-blue-500 outline-none ${isPage ? 'px-3 py-2 text-sm' : 'px-4 py-2'}`}
+                      placeholder="010-0000-0000"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="guestEmail" className={isPage ? 'block text-xs sm:text-sm font-semibold text-gray-700 mb-1.5' : 'block text-sm font-semibold text-gray-700 mb-2'}>
+                      이메일
+                    </label>
+                    <input
+                      id="guestEmail"
+                      type="email"
+                      value={guestInfo.email}
+                      onChange={(e) => {
+                        setGuestInfo((prev) => ({ ...prev, email: e.target.value }));
+                        setErrors((prev) => ({ ...prev, reporterContact: undefined }));
+                      }}
+                      autoComplete="email"
+                      className={`w-full border border-gray-300 rounded-lg focus:ring-2 focus:ring-water-blue-500 outline-none ${isPage ? 'px-3 py-2 text-sm' : 'px-4 py-2'}`}
+                      placeholder="example@email.com"
+                    />
+                  </div>
+                </div>
+                {errors.reporterContact && (
+                  <p className="text-red-500 text-sm">{errors.reporterContact}</p>
+                )}
+                <p className="text-xs text-amber-900/80">전화·이메일 중 <strong>하나 이상</strong> 입력해 주세요.</p>
+              </div>
+            </div>
+          )}
 
           {/* 등록 중 프로그레스바 */}
           {isSubmitting && (

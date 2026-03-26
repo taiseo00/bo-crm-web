@@ -77,7 +77,7 @@ const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   );
 };
 
-function App() {
+export default function App() {
   return (
     <>
     <ToastContainer position="bottom-right" autoClose={5000} hideProgressBar={false} newestOnTop style={{ zIndex: 99999 }} />
@@ -122,15 +122,13 @@ function App() {
                 }
               />
 
-              {/* AS 전용 페이지: 사이드바·헤더 없음 */}
+              {/* AS 전용 페이지: 로그인 불필요, 사이드바·헤더 없음 */}
               <Route
                 path="/as"
                 element={
-                  <ProtectedRoute>
-                    <div className="min-h-screen bg-gray-50">
-                      <AsPage />
-                    </div>
-                  </ProtectedRoute>
+                  <div className="min-h-screen bg-gray-50">
+                    <AsPage />
+                  </div>
                 }
               />
 
@@ -180,5 +178,3 @@ function App() {
     </>
   );
 }
-
-export default App;

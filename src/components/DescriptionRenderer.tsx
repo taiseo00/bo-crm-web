@@ -8,9 +8,11 @@ import React from 'react';
 import DOMPurify from 'dompurify';
 import { ZoomIn } from 'lucide-react';
 
-// HTML 여부 판별 (기존 Toast UI 데이터 포함)
+// HTML 여부 판별 (기존 Toast UI·에디터 strong/em/a 등 포함)
 const isHtmlContent = (content: string): boolean =>
-  /<\s*(p|div|h[1-6]|span|img|br|ul|ol|li|blockquote|pre|code|table|tr|td|th)\b/i.test(content);
+  /<\s*(p|div|h[1-6]|span|img|br|ul|ol|li|blockquote|pre|code|table|tr|td|th|strong|b|em|a|hr|u|s|del)\b/i.test(
+    content
+  );
 
 // style 속성: text-align 값만 허용 (XSS 방어)
 const styleHook = (_node: unknown, data: { attrName?: string; attrValue?: string }) => {
@@ -71,6 +73,9 @@ const DescriptionRenderer: React.FC<DescriptionRendererProps> = ({ content, onIm
         <style>{`
           /* ── 기본 ── */
           .desc-content { font-size: 0.9375rem; line-height: 1.7; color: #374151; word-break: break-word; }
+
+          /* 비로그인 이슈: 백엔드가 붙인 신고자 정보 블록 (guest-reporter-meta) */
+          .desc-content .guest-reporter-meta { margin-bottom: 1rem; line-height: 1.6; }
 
           /* ── 단락 ── */
           .desc-content p { margin-bottom: 0.5rem; }

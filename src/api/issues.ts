@@ -107,6 +107,29 @@ export const issuesApi = {
     return apiClient.post('issues/register', formData);
   },
 
+  /** 비로그인 이슈 등록 (JWT 불필요) */
+  registerGuest: (
+    data: {
+      title: string;
+      content: string;
+      category: number;
+      priority: number;
+      reporterName: string;
+      reporterPhone?: string;
+      reporterEmail?: string;
+      statusCode?: number;
+      referenceIds?: string[];
+    },
+    files?: File[]
+  ) => {
+    const formData = new FormData();
+    const requestBlob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+    formData.append('request', requestBlob, 'request.json');
+    const validFiles = files?.filter((f) => f && f.size > 0) ?? [];
+    validFiles.forEach((file) => formData.append('files', file, file.name));
+    return apiClient.post('issues/register/guest', formData);
+  },
+
   /** I003_IFD_013 - 카테고리 조회 */
   getCategories: () => apiClient.get('issues/categories'),
 };
