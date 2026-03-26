@@ -5,8 +5,8 @@ import { StatusCode } from '../types';
 
 /** AS 등록 이슈에 고정 참조 배정 (API referenceIds = 로그인 userId) */
 const AS_FIXED_REFERENCES: Array<{ id: string; name: string }> = [
-//  { id: 'taiseo', name: '민태서' },
-  { id: 'gusals072', name: '김현민' },
+  { id: 'taiseo', name: '민태서' },
+//  { id: 'gusals072', name: '김현민' }, //테스트용
 ];
 
 /**
