@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { Droplets } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useAnimation } from 'framer-motion';
 
 const LoginPage: React.FC = () => {
   const [username, setUsername] = useState('');
@@ -10,6 +10,7 @@ const LoginPage: React.FC = () => {
   const [error, setError] = useState('');
   const { login, isAuthenticated } = useApp();
   const navigate = useNavigate();
+  const cardShake = useAnimation();
 
   // 이미 로그인된 경우 대시보드로 리다이렉트
   useEffect(() => {
@@ -31,10 +32,16 @@ const LoginPage: React.FC = () => {
       setTimeout(() => {
         navigate('/dashboard');
       }, 500);
-    } else if (result.reason === 'inactive') {
-      setError('비활성화된 계정입니다. 관리자에게 문의하세요.');
     } else {
-      setError('아이디 또는 비밀번호가 올바르지 않습니다.');
+      if (result.reason === 'inactive') {
+        setError('비활성화된 계정입니다. 관리자에게 문의하세요.');
+      } else {
+        setError('아이디 또는 비밀번호가 올바르지 않습니다.');
+      }
+      void cardShake.start({
+        x: [0, -12, 12, -12, 12, -8, 8, 0],
+        transition: { duration: 0.3, ease: 'easeInOut' },
+      });
     }
   };
 
@@ -56,6 +63,7 @@ const LoginPage: React.FC = () => {
         }}
         transition={{ duration: 0.5, ease: "easeOut" }}
       >
+        <motion.div animate={cardShake} className="w-full">
         {/* 로고 및 헤더 */}
         <motion.div
           className="text-center mb-8"
@@ -167,14 +175,14 @@ const LoginPage: React.FC = () => {
           <motion.p
             className="text-gray-600 text-sm"
             initial={{ opacity: 0 }}
-            animate={{ opacity: 2 }}
-            transition={{ delay: 1, duration: 1}}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.5, duration: 0.5}}
           >
             - 기존 KSIS 계정으로 로그인 할 수 있습니다.
           </motion.p>
         </form>
 
-       
+        </motion.div>
       </motion.div>
     </motion.div>
   );
