@@ -496,7 +496,6 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
       await issuesApi.completeAs(issue.id);
       updateIssueStatus(issue.id, IssueStatus.AS_COMPLETE);
       invalidateOnStatusChange(queryClient, issue.id);
-      toast.success('AS가 완료 처리되었습니다.');
     } catch (err: unknown) {
       const axiosErr = err as { response?: { status?: number; data?: unknown } };
       console.error('AS 완료 실패:', err);
