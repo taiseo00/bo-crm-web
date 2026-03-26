@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { useApp } from '../context/AppContext';
@@ -39,6 +39,8 @@ const priorityCodeToPriority = (code: number): Priority => {
   const map: Record<number, Priority> = { 0: Priority.LOW, 1: Priority.MEDIUM, 2: Priority.HIGH, 3: Priority.URGENT };
   return map[code] ?? Priority.MEDIUM;
 };
+
+const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
 
 const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issueProp, isOpen, onClose, onSuccess }) => {
   const queryClient = useQueryClient();
@@ -96,7 +98,9 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
     readLevel: Rank.SAWON
   });
   const [attachments, setAttachments] = useState<File[]>([]);
-  const [errors, setErrors] = useState<{ title?: string; description?: string; category?: string }>({});
+  const [errors, setErrors] = useState<{ title?: string; description?: string; category?: string; attachments?: string }>({});
+  const [isDragOver, setIsDragOver] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [selectedCC, setSelectedCC] = useState<Array<{ id: string; name: string }>>([]);
   const [selectedRelatedIssues, setSelectedRelatedIssues] = useState<string[]>([]);
   const [isAssigneeModalOpen, setIsAssigneeModalOpen] = useState(false);
@@ -153,12 +157,48 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
       setFileToDelete(null);
       setIsAssigneeModalOpen(false);
       setIsRelatedIssuesModalOpen(false);
+      setIsDragOver(false);
     }
   }, [isOpen]);
 
   if (!issue) {
     return null;
   }
+
+  const processFiles = (files: FileList | File[]) => {
+    const arr = Array.from(files);
+    const oversized = arr.filter((f) => f.size > MAX_FILE_SIZE_BYTES);
+    if (oversized.length > 0) {
+      setErrors((prev) => ({
+        ...prev,
+        attachments: `파일당 최대 10MB까지 업로드 가능합니다. (초과: ${oversized.map((f) => f.name).join(', ')})`,
+      }));
+      return;
+    }
+    setErrors((prev) => ({ ...prev, attachments: undefined }));
+    setAttachments((prev) => [...prev, ...arr]);
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragOver(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+      setIsDragOver(false);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragOver(false);
+    if (e.dataTransfer.files?.length) processFiles(e.dataTransfer.files);
+  };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -359,26 +399,41 @@ const EditIssueModal: React.FC<EditIssueModalProps> = ({ issueId, issue: issuePr
                     ))}
                 </div>
               )}
-              <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-water-blue-500 transition-colors">
+              <div
+                className={`relative border-2 border-dashed rounded-lg p-6 text-center transition-colors ${
+                  isDragOver
+                    ? 'border-water-blue-500 bg-water-blue-50'
+                    : 'border-gray-300 hover:border-water-blue-500'
+                }`}
+                onDragOver={handleDragOver}
+                onDragEnter={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+              >
                 <input
+                  ref={fileInputRef}
                   type="file"
                   id="attachments"
                   multiple
                   className="hidden"
                   onChange={(e) => {
-                    if (e.target.files) {
-                      setAttachments(prev => [...prev, ...Array.from(e.target.files!)]);
-                    }
+                    if (e.target.files?.length) processFiles(e.target.files);
+                    e.target.value = '';
                   }}
                 />
                 <label
                   htmlFor="attachments"
                   className="cursor-pointer block"
                 >
-                  <Upload className="w-10 h-10 text-gray-400 mx-auto mb-2" />
-                  <p className="text-sm text-gray-600 mb-1">새 파일 추가 (드래그 또는 클릭)</p>
+                  <Upload className={`w-10 h-10 mx-auto mb-2 ${isDragOver ? 'text-water-blue-500' : 'text-gray-400'}`} />
+                  <p className={`text-sm mb-1 ${isDragOver ? 'text-water-blue-600 font-medium' : 'text-gray-600'}`}>
+                    {isDragOver ? '파일을 여기에 놓으세요' : '새 파일 추가 (드래그 또는 클릭)'}
+                  </p>
                   <p className="text-xs text-gray-400">모든 파일 형식 지원 (최대 10MB)</p>
                 </label>
+                {errors.attachments && (
+                  <p className="text-red-500 text-sm mt-2">{errors.attachments}</p>
+                )}
 
                 {/* 새로 추가할 파일 목록 */}
                 {attachments.length > 0 && (
