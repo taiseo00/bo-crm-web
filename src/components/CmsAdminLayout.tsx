@@ -1,6 +1,6 @@
 import React from 'react';
 import { Navigate, NavLink, Outlet } from 'react-router-dom';
-import { RefreshCw, Shield, LayoutGrid, Users, ListTree } from 'lucide-react';
+import { RefreshCw, Shield, Users, ListTree } from 'lucide-react';
 import { useCmsMasterGuard } from '../hooks/useCmsMasterGuard';
 
 const tabClass = ({ isActive }: { isActive: boolean }) =>
@@ -52,10 +52,6 @@ const CmsAdminLayout: React.FC = () => {
       </div>
 
       <nav className="flex flex-wrap gap-2 mb-8 border-b border-gray-200 pb-4">
-        <NavLink to="/admin/cms" end className={tabClass}>
-          <LayoutGrid className="w-4 h-4" />
-          개요
-        </NavLink>
         <NavLink to="/admin/cms/users" className={tabClass}>
           <Users className="w-4 h-4" />
           사용자

@@ -14,7 +14,6 @@ import AsPage from './pages/AsPage';
 import MeetingAgendas from './pages/MeetingAgendas';
 import Internalizations from './pages/Internalizations';
 import CmsAdminLayout from './components/CmsAdminLayout';
-import CmsAdminOverview from './pages/CmsAdminOverview';
 import CmsAdminUsersPage from './pages/CmsAdminUsersPage';
 import CmsAdminIssuesPage from './pages/CmsAdminIssuesPage';
 import NotFound from './pages/NotFound';
@@ -167,7 +166,7 @@ function App() {
                   </ProtectedRoute>
                 }
               >
-                <Route index element={<CmsAdminOverview />} />
+                <Route index element={<Navigate to="users" replace />} />
                 <Route path="users" element={<CmsAdminUsersPage />} />
                 <Route path="issues" element={<CmsAdminIssuesPage />} />
               </Route>
