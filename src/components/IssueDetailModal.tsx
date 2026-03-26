@@ -1474,8 +1474,8 @@ const IssueDetailModal: React.FC<IssueDetailModalProps> = ({ issueId, isOpen, on
                     {issue.status === IssueStatus.PENDING && (issue.cc?.length ? '처리 시작 버튼을 클릭하여 시작하세요.' : isReporter() ? '작성자가 직접 처리할 수 있습니다.' : '참조자가 배정되지 않았습니다.')}
                     {issue.status === IssueStatus.IN_PROGRESS && '이슈을 완료하려면 완료 처리 버튼을 클릭하세요.'}
                     {issue.status === IssueStatus.MEETING && '주간 회의에서 처리될 예정입니다.'}
-                    {issue.status === IssueStatus.RESOLVED && !issue.reopened && '이 이슈은 완료되었습니다.'}
-                    {issue.status === IssueStatus.RESOLVED && issue.reopened && '이 이슈은 재오픈되었습니다.'}
+                    {issue.status === IssueStatus.RESOLVED && !issue.reopened && '이 이슈는 완료되었습니다.'}
+                    {issue.status === IssueStatus.RESOLVED && issue.reopened && '이 이슈는 재오픈되었습니다.'}
                     {issue.reopened && issue.status !== IssueStatus.RESOLVED && '재오픈된 이슈입니다. 이슈 제기 상태부터 다시 시작합니다.'}
                     {issue.status === IssueStatus.AS_REQUEST &&
                       'AS 처리가 끝나면 아래 버튼으로 완료 처리하세요.'}
