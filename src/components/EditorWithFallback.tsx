@@ -11,6 +11,7 @@ interface EditorWithFallbackProps {
   placeholder?: string;
   height?: string;
   disabled?: boolean;
+  hideImageUpload?: boolean;
 }
 
 interface State {
@@ -47,6 +48,7 @@ class EditorWithFallback extends Component<EditorWithFallbackProps, State> {
         placeholder={this.props.placeholder}
         height={this.props.height}
         disabled={this.props.disabled}
+        hideImageUpload={this.props.hideImageUpload}
       />
     );
   }

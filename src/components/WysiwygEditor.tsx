@@ -38,6 +38,8 @@ export interface WysiwygEditorProps {
   height?: string;
   disabled?: boolean;
   className?: string;
+  /** true면 툴바의 본문 이미지 삽입(업로드) 버튼 숨김 — 비로그인 AS 등 */
+  hideImageUpload?: boolean;
 }
 
 // ── 툴바 버튼 ──────────────────────────────────────────────────────────────
@@ -73,6 +75,7 @@ const WysiwygEditor: React.FC<WysiwygEditorProps> = ({
   height = '240px',
   disabled = false,
   className = '',
+  hideImageUpload = false,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isUploadingRef = useRef(false);
@@ -177,13 +180,15 @@ const WysiwygEditor: React.FC<WysiwygEditorProps> = ({
   return (
     <div className={`tiptap-editor-wrapper border border-gray-200 rounded-lg overflow-hidden ${disabled ? 'opacity-60' : ''} ${className}`}>
       {/* 숨겨진 파일 입력 (이미지 업로드용) */}
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={handleFileChange}
-      />
+      {!hideImageUpload && (
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={handleFileChange}
+        />
+      )}
 
       {/* ── 툴바 ── */}
       <div className="flex flex-wrap items-center gap-0.5 px-2 py-1.5 border-b border-gray-200 bg-gray-50">
@@ -279,9 +284,11 @@ const WysiwygEditor: React.FC<WysiwygEditorProps> = ({
         <ToolbarButton onClick={handleLink} active={editor.isActive('link')} disabled={disabled} title="링크">
           <LinkIcon className="w-4 h-4" />
         </ToolbarButton>
-        <ToolbarButton onClick={() => fileInputRef.current?.click()} disabled={disabled} title="이미지 삽입">
-          <ImageIcon className="w-4 h-4" />
-        </ToolbarButton>
+        {!hideImageUpload && (
+          <ToolbarButton onClick={() => fileInputRef.current?.click()} disabled={disabled} title="이미지 삽입">
+            <ImageIcon className="w-4 h-4" />
+          </ToolbarButton>
+        )}
         <ToolbarButton onClick={handleTable} disabled={disabled} title="표 삽입 (3×3)">
           <TableIcon className="w-4 h-4" />
         </ToolbarButton>

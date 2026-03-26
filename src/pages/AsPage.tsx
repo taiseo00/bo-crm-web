@@ -29,6 +29,7 @@ const AsPage: React.FC = () => {
       hideRelatedIssues
       customTitle="AS 이슈 등록"
       titleLogoSrc={ksmartpiaLogo}
+      hideBodyImageButton
       fixedReferences={AS_FIXED_REFERENCES}
       initialStatusCode={StatusCode.AS_REQUEST}
     />

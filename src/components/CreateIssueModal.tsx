@@ -49,6 +49,8 @@ interface CreateIssueModalProps {
   /** 제목 왼쪽에 표시할 로고 (예: AS 페이지) */
   titleLogoSrc?: string;
   titleLogoAlt?: string;
+  /** true면 본문 에디터에서 이미지 삽입 버튼만 숨김 (첨부 파일 UI는 유지). AS 페이지 전용 등 */
+  hideBodyImageButton?: boolean;
 }
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
@@ -90,6 +92,7 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({
   onGuestSuccess,
   titleLogoSrc,
   titleLogoAlt = 'KSMARTPIA',
+  hideBodyImageButton = false,
 }) => {
   const { user, addIssue } = useApp();
   const queryClient = useQueryClient();
@@ -564,6 +567,7 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({
                   placeholder="내용을 입력하세요."
                   height={editorHeight}
                   disabled={isSubmitting}
+                  hideImageUpload={hideBodyImageButton}
                 />
               </div>
               {errors.description && <p className="text-red-500 text-sm mt-1">{errors.description}</p>}
