@@ -428,8 +428,8 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({
           </div>
 
           {guestMode && (
-            <div className="rounded-2xl border border-amber-200 bg-amber-50/90 p-4 mb-4 space-y-3">
-              <p className="text-xs sm:text-sm text-amber-950 font-medium">비로그인 접수</p>
+            <div className="rounded-2xl border border-gray-200 bg-white p-4 mb-4 space-y-3 shadow-sm">
+              <p className="text-xs sm:text-sm text-gray-800 font-medium">비로그인 접수</p>
               <div className="space-y-3">
                 <div>
                   <label htmlFor="guestName" className={isPage ? 'block text-xs sm:text-sm font-semibold text-gray-700 mb-1.5' : 'block text-sm font-semibold text-gray-700 mb-2'}>
@@ -492,7 +492,7 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({
                 {errors.reporterContact && (
                   <p className="text-red-500 text-sm">{errors.reporterContact}</p>
                 )}
-                <p className="text-xs text-amber-900/80">전화·이메일 중 <strong>하나 이상</strong> 입력해 주세요.</p>
+                <p className="text-xs text-gray-600">전화·이메일 중 <strong className="text-gray-700">하나 이상</strong> 입력해 주세요.</p>
               </div>
             </div>
           )}
