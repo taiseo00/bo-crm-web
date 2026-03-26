@@ -56,6 +56,11 @@ const Header: React.FC<HeaderProps> = ({ title, onMenuClick }) => {
     }
   };
 
+  /** 상단 헤더에서는 최고관리자(총괄) 역할 표시를 숨김 */
+  const headerRoleLabel =
+    user?.role === 'super_admin'
+      ? ''
+      : (user?.roleDisplay ?? getRoleText(user?.role || ''));
 
   return (
     <header className="fixed top-0 left-0 md:left-64 right-0 h-14 md:h-16 bg-white border-b border-gray-200 flex items-center justify-between px-3 md:px-6 shadow-sm z-50">
@@ -120,12 +125,22 @@ const Header: React.FC<HeaderProps> = ({ title, onMenuClick }) => {
           >
             <div className="text-right hidden sm:block">
               <p className="text-xs md:text-sm font-medium text-gray-800">{user?.name}</p>
-              <p className="text-xs text-gray-500">
-                {user?.roleDisplay ?? getRoleText(user?.role || '')}
-                {user?.isMaster && (
-                  <span className="text-amber-700 font-medium"> · CMS마스터</span>
-                )}
-              </p>
+              {(headerRoleLabel || user?.isMaster) && (
+                <p className="text-xs text-gray-500">
+                  {headerRoleLabel ? (
+                    <>
+                      {headerRoleLabel}
+                      {user?.isMaster && (
+                        <span className="text-amber-700 font-medium"> · CMS마스터</span>
+                      )}
+                    </>
+                  ) : (
+                    user?.isMaster && (
+                      <span className="text-amber-700 font-medium">CMS마스터</span>
+                    )
+                  )}
+                </p>
+              )}
             </div>
             <div className="w-8 h-8 md:w-10 md:h-10 bg-gradient-to-br from-water-blue-500 to-water-teal-500 rounded-full flex items-center justify-center text-white font-bold relative overflow-hidden text-sm md:text-base">
               {user?.name.charAt(0)}

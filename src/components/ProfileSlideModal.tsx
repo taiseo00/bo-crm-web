@@ -4,7 +4,7 @@ import { X, User, Mail, Building, Shield, Pencil, Lock } from 'lucide-react';
 import ksisLogo from '../assets/ksislogo.svg';
 import mailplugLogo from '../assets/mailpluglogo.png';
 import { motion, AnimatePresence } from 'framer-motion';
-import type { User as UserType, IssueStatus } from '../types';
+import type { User as UserType } from '../types';
 import { RankLabel } from '../types';
 import { useApp } from '../context/AppContext';
 import EmailVerificationModal from './EmailVerificationModal';
@@ -64,6 +64,12 @@ const ProfileSlideModal: React.FC<ProfileSlideModalProps> = ({
 
   if (!user) return null;
 
+  /** 프로필 사이드바에서도 최고관리자(총괄) 역할 뱃지는 표시하지 않음 */
+  const profileRoleLabel =
+    user.role === 'super_admin'
+      ? ''
+      : (user.roleDisplay ?? getRoleText(user.role));
+
   return (
     <>
       {createPortal(
@@ -108,19 +114,21 @@ const ProfileSlideModal: React.FC<ProfileSlideModalProps> = ({
                     <X className="w-5 h-5" />
                   </button>
                 </div>
-                {(user.roleDisplay ?? getRoleText(user.role)) && (
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <span
-                    className={`inline-block px-3 py-1 text-xs font-medium rounded-full ${getRoleColor(user.role)}`}
-                  >
-                    {user.roleDisplay ?? getRoleText(user.role)}
-                  </span>
-                  {user.isMaster && (
-                    <span className="inline-block px-3 py-1 text-xs font-medium rounded-full bg-amber-100 text-amber-900 border border-amber-200">
-                      CMS 마스터
-                    </span>
-                  )}
-                </div>
+                {(profileRoleLabel || user.isMaster) && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    {profileRoleLabel ? (
+                      <span
+                        className={`inline-block px-3 py-1 text-xs font-medium rounded-full ${getRoleColor(user.role)}`}
+                      >
+                        {profileRoleLabel}
+                      </span>
+                    ) : null}
+                    {user.isMaster && (
+                      <span className="inline-block px-3 py-1 text-xs font-medium rounded-full bg-amber-100 text-amber-900 border border-amber-200">
+                        CMS 마스터
+                      </span>
+                    )}
+                  </div>
                 )}
               </div>
 
