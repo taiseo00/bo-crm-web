@@ -21,7 +21,24 @@ type OutletCtx = {
 type PendingConfirm =
   | null
   | { kind: 'master'; row: AppUserListRow; nextMaster: boolean }
-  | { kind: 'active'; row: AppUserListRow; nextActive: boolean };
+  | { kind: 'active'; row: AppUserListRow; nextActive: boolean }
+  /** 마스터 부여 전에 활성이 필요함 (안내 전용) */
+  | { kind: 'masterNeedsActive'; row: AppUserListRow };
+
+/** API/직렬화에 따라 boolean이 어긋날 수 있어 통일 */
+function isRowActive(row: AppUserListRow): boolean {
+  const v = row.active as unknown;
+  if (v === true || v === 'true') return true;
+  if (v === false || v === 'false') return false;
+  return Boolean(v);
+}
+
+function isRowMaster(row: AppUserListRow): boolean {
+  const v = row.master as unknown;
+  if (v === true || v === 'true') return true;
+  if (v === false || v === 'false') return false;
+  return Boolean(v);
+}
 
 function formatDt(iso: string | null | undefined): string {
   if (!iso) return '—';
@@ -45,19 +62,25 @@ function OnOffSwitch(props: {
   const busy = !!(disabled || pending);
 
   return (
-    <div className="inline-flex items-center gap-2">
-      <button
-        type="button"
-        role="switch"
-        aria-checked={on}
-        aria-label={on ? '켜짐' : '꺼짐'}
-        disabled={busy}
-        onClick={onFlip}
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={on ? '켜짐' : '꺼짐'}
+      disabled={busy}
+      onClick={onFlip}
+      className={`
+        inline-flex items-center gap-2 rounded-lg p-0.5 -m-0.5
+        transition-colors duration-200 ease-in-out
+        focus:outline-none focus-visible:ring-2 focus-visible:ring-water-blue-500 focus-visible:ring-offset-2
+        ${busy ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-gray-50'}
+      `}
+    >
+      <span
         className={`
-          relative inline-flex h-7 w-[2.75rem] shrink-0 cursor-pointer items-center rounded-full p-0.5
-          transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-water-blue-500 focus-visible:ring-offset-2
+          relative inline-flex h-7 w-[2.75rem] shrink-0 items-center rounded-full p-0.5
+          transition-colors duration-200 ease-in-out
           ${on ? 'bg-water-blue-600' : 'bg-gray-300'}
-          ${busy ? 'cursor-not-allowed opacity-50' : 'hover:opacity-95'}
         `}
       >
         <span
@@ -67,12 +90,18 @@ function OnOffSwitch(props: {
             ${on ? 'translate-x-[1.15rem]' : 'translate-x-0'}
           `}
         />
-      </button>
-      <span className={`text-[11px] font-semibold tabular-nums tracking-wide ${on ? 'text-water-blue-700' : 'text-gray-400'}`}>
+      </span>
+      <span
+        className={`text-[11px] font-semibold tabular-nums tracking-wide select-none ${on ? 'text-water-blue-700' : 'text-gray-400'}`}
+      >
         {on ? 'ON' : 'OFF'}
       </span>
-    </div>
+    </button>
   );
+}
+
+function sameSid(a: number, b: number): boolean {
+  return Number(a) === Number(b);
 }
 
 const CmsAdminUsersPage: React.FC = () => {
@@ -110,15 +139,18 @@ const CmsAdminUsersPage: React.FC = () => {
   });
 
   const requestMasterChange = (row: AppUserListRow, nextMaster: boolean) => {
-    if (nextMaster === row.master) return;
-    if (!row.active && nextMaster) return;
-    if (row.userSid === me.userSid && row.master && !nextMaster) return;
+    if (nextMaster === isRowMaster(row)) return;
+    if (!isRowActive(row) && nextMaster) {
+      setPendingConfirm({ kind: 'masterNeedsActive', row });
+      return;
+    }
+    if (sameSid(row.userSid, me.userSid) && isRowMaster(row) && !nextMaster) return;
     setPendingConfirm({ kind: 'master', row, nextMaster });
   };
 
   const requestActiveChange = (row: AppUserListRow, nextActive: boolean) => {
-    if (nextActive === row.active) return;
-    if (row.userSid === me.userSid && row.active && !nextActive) return;
+    if (nextActive === isRowActive(row)) return;
+    if (sameSid(row.userSid, me.userSid) && isRowActive(row) && !nextActive) return;
     setPendingConfirm({ kind: 'active', row, nextActive });
   };
 
@@ -170,18 +202,18 @@ const CmsAdminUsersPage: React.FC = () => {
                 </td>
                 <td className="px-3 py-2">
                   <OnOffSwitch
-                    on={row.master}
+                    on={isRowMaster(row)}
                     pending={mutating}
-                    disabled={!row.active || (row.userSid === me.userSid && row.master)}
-                    onFlip={() => requestMasterChange(row, !row.master)}
+                    disabled={sameSid(row.userSid, me.userSid) && isRowMaster(row)}
+                    onFlip={() => requestMasterChange(row, !isRowMaster(row))}
                   />
                 </td>
                 <td className="px-3 py-2">
                   <OnOffSwitch
-                    on={row.active}
+                    on={isRowActive(row)}
                     pending={mutating}
-                    disabled={row.userSid === me.userSid && row.active}
-                    onFlip={() => requestActiveChange(row, !row.active)}
+                    disabled={sameSid(row.userSid, me.userSid) && isRowActive(row)}
+                    onFlip={() => requestActiveChange(row, !isRowActive(row))}
                   />
                 </td>
                 <td className="px-3 py-2 text-gray-600 whitespace-nowrap">{formatDt(row.lastLoginAt)}</td>
@@ -209,26 +241,37 @@ const CmsAdminUsersPage: React.FC = () => {
             >
               <X className="w-5 h-5" />
             </button>
-            <h3 className="text-lg font-semibold text-gray-900 pr-8 mb-2">변경 확인</h3>
-            {pendingConfirm.kind === 'master' ? (
+            <h3 className="text-lg font-semibold text-gray-900 pr-8 mb-2">
+              {pendingConfirm.kind === 'masterNeedsActive' ? '마스터 권한' : '변경 확인'}
+            </h3>
+            {pendingConfirm.kind === 'masterNeedsActive' ? (
+              <p className="text-sm text-gray-600 leading-relaxed">
+                <span className="font-mono font-medium text-gray-900">{pendingConfirm.row.loginId}</span>
+                님은 현재 <strong className="text-gray-800">비활성</strong> 계정입니다. 비활성 계정에는 마스터를 부여할 수 없습니다.
+                <br />
+                <span className="text-xs text-gray-500 mt-2 inline-block">
+                  먼저 오른쪽 <strong>계정 활성</strong>을 켠 뒤, 다시 마스터 권한을 부여해 주세요.
+                </span>
+              </p>
+            ) : pendingConfirm.kind === 'master' ? (
               <p className="text-sm text-gray-600 leading-relaxed">
                 <span className="font-mono font-medium text-gray-900">{pendingConfirm.row.loginId}</span>
                 {pendingConfirm.nextMaster ? (
-                  <> 님에게 <strong className="text-amber-800">
-                    마스터 권한</strong>을 부여하시겠습니까?
+                  <>
+                    님에게 <strong className="text-amber-800">마스터 권한</strong>을 부여하시겠습니까?
                     <br />
                     <span className="text-xs text-gray-500">
                       마스터 권한을 부여하면 해당 사용자는 모든 권한을 가집니다.
                     </span>
-                    </>
+                  </>
                 ) : (
-                  <> 님의 <strong className="text-gray-800">
-                    마스터 권한</strong>을 해제하시겠습니까?
+                  <>
+                    님의 <strong className="text-gray-800">마스터 권한</strong>을 해제하시겠습니까?
                     <br />
                     <span className="text-xs text-gray-500">
                       마스터 권한을 해제하면 해당 사용자는 관리 권한을 잃습니다.
                     </span>
-                    </>
+                  </>
                 )}
               </p>
             ) : (
@@ -237,32 +280,45 @@ const CmsAdminUsersPage: React.FC = () => {
                 {pendingConfirm.nextActive ? (
                   <> 계정을 <strong className="text-emerald-800">활성</strong> 상태로 바꾸시겠습니까?</>
                 ) : (
-                  <> 계정을 <strong className="text-red-800">비활성</strong>으로 바꾸시겠습니까?
-                  <br />
+                  <>
+                    계정을 <strong className="text-red-800">비활성</strong>으로 바꾸시겠습니까?
+                    <br />
                     <span className="text-xs text-gray-500">
                       계정을 비활성 상태로 바꾸면 해당 사용자는 로그인이 제한됩니다.
                     </span>
-                 </>
+                  </>
                 )}
               </p>
             )}
             <div className="mt-6 flex justify-end gap-2">
-              <button
-                type="button"
-                disabled={mutating}
-                className="px-4 py-2 rounded-lg text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 disabled:opacity-50"
-                onClick={() => setPendingConfirm(null)}
-              >
-                취소
-              </button>
-              <button
-                type="button"
-                disabled={mutating}
-                className="px-4 py-2 rounded-lg text-sm font-medium text-white bg-water-blue-600 hover:bg-water-blue-700 disabled:opacity-50"
-                onClick={handleConfirm}
-              >
-                {mutating ? '처리 중…' : '확인'}
-              </button>
+              {pendingConfirm.kind === 'masterNeedsActive' ? (
+                <button
+                  type="button"
+                  className="px-4 py-2 rounded-lg text-sm font-medium text-white bg-water-blue-600 hover:bg-water-blue-700"
+                  onClick={() => setPendingConfirm(null)}
+                >
+                  확인
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    disabled={mutating}
+                    className="px-4 py-2 rounded-lg text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 disabled:opacity-50"
+                    onClick={() => setPendingConfirm(null)}
+                  >
+                    취소
+                  </button>
+                  <button
+                    type="button"
+                    disabled={mutating}
+                    className="px-4 py-2 rounded-lg text-sm font-medium text-white bg-water-blue-600 hover:bg-water-blue-700 disabled:opacity-50"
+                    onClick={handleConfirm}
+                  >
+                    {mutating ? '처리 중…' : '확인'}
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>
