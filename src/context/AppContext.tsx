@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { User, Issue, MeetingAgenda, Internalization, ClosedTicket, Notification } from '../types';
 import { IssueStatus, Rank, getIssueStatusLabel } from '../types';
 import { loginApi } from '../api/auth';
-import { gatewayApi, parseOne } from '../api';
+import { cmsFetchMe, cmsSyncUser, gatewayApi, parseOne } from '../api';
 import { notificationApi } from '../api/notification';
 import { invalidateOnStatusChange } from '../query/invalidateDashboard';
 import { toast } from 'react-toastify';
@@ -132,6 +132,28 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
       .catch(() => {});
   }, [user?.id, user?.roleDisplay, user?.userSid]);
 
+  // CMS 마스터 등 app_user 갱신 (로그인 직후 동기화 외에도 DB 변경 반영)
+  useEffect(() => {
+    if (!localStorage.getItem('token')) return;
+    let cancelled = false;
+    cmsFetchMe()
+      .then((me) => {
+        if (cancelled) return;
+        setUser((prev) => {
+          if (!prev) return null;
+          const next = { ...prev, isMaster: me.master };
+          localStorage.setItem('user', JSON.stringify(next));
+          return next;
+        });
+      })
+      .catch(() => {
+        /* 미동기화·만료 토큰 등은 무시 */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // 일주일 지난 이슈를 자동으로 회의 안건으로 이동
   useEffect(() => {
     const checkUnresolvedIssues = () => {
@@ -249,6 +271,19 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
         }
       } catch {
         // user/list 실패 시 기본 user 유지
+      }
+
+      try {
+        const cms = await cmsSyncUser({
+          loginId: user.id,
+          name: user.name,
+          email: user.email || '',
+          ...(user.userSid != null ? { userSid: user.userSid } : {}),
+        });
+        user = { ...user, isMaster: cms.master };
+      } catch {
+        user = { ...user, isMaster: false };
+        if (import.meta.env.DEV) console.warn('[CMS] /users/sync 실패 — isMaster는 false로 둡니다.');
       }
 
       setUser(user);

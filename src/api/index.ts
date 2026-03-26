@@ -10,6 +10,14 @@ export { filesApi, type UploadForInlineResponse } from './files';
 export { meetingsApi } from './meetings';
 export { completeApi } from './complete';
 export { gatewayApi } from './gateway';
+export { cmsSyncUser, cmsFetchMe, cmsFetchMeSafe, type CmsUserMeResponse } from './cmsUsers';
+export {
+  cmsMasterPing,
+  cmsMasterListUsers,
+  cmsMasterSetUserMaster,
+  cmsMasterSetUserActive,
+  type AppUserListRow,
+} from './cmsMaster';
 export type {
   DashboardCounts,
   IssueRecentResponse,

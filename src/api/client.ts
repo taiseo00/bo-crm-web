@@ -6,6 +6,7 @@
  */
 
 import axios from 'axios';
+import { toast } from 'react-toastify';
 
 // baseURL 끝에 / 보장 → baseURL + 'files/upload' = /api/files/upload (슬래시 누락 방지)
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '/api/').replace(/\/?$/, '/');
@@ -46,10 +47,16 @@ function createClient(baseURL: string) {
       return res;
     },
     (err) => {
-      if (err.response?.status === 401) {
+      const status = err.response?.status;
+      if (status === 401) {
         localStorage.removeItem('token');
         localStorage.removeItem('user');
         window.location.href = '/cms/login';
+        return Promise.reject(err);
+      }
+      if (status === 403) {
+        const data = err.response?.data as { message?: string } | undefined;
+        toast.error(data?.message ?? '권한이 없습니다.');
       }
       return Promise.reject(err);
     }

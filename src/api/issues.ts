@@ -8,6 +8,9 @@ export const issuesApi = {
   /** I002_IFD_001 - 모든 이슈 조회 */
   getList: () => apiClient.get('issues/list'),
 
+  /** CMS 마스터 전용: 전체 이슈 (GET /api/issues/list/all) */
+  getAllList: () => apiClient.get('issues/list/all'),
+
   /** I002_IFD_002 - 이슈 검색 */
   search: (keyword: string) => apiClient.get('issues/search', { params: { keyword } }),
 

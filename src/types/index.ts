@@ -163,6 +163,8 @@ export interface User {
   phoneNumber?: string; // API user update용
   userSid?: number; // API용 사용자 PK (gateway user update 등)
   linkedEmail?: string; // 연동된 사내 메일 (mailplug)
+  /** bo-cms-op app_user.is_master (DB 기준, SSCM 역할과 별개) */
+  isMaster?: boolean;
 }
 
 // 이슈 타입

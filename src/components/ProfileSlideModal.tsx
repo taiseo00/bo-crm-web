@@ -109,12 +109,17 @@ const ProfileSlideModal: React.FC<ProfileSlideModalProps> = ({
                   </button>
                 </div>
                 {(user.roleDisplay ?? getRoleText(user.role)) && (
-                <div className="mt-3">
+                <div className="mt-3 flex flex-wrap items-center gap-2">
                   <span
                     className={`inline-block px-3 py-1 text-xs font-medium rounded-full ${getRoleColor(user.role)}`}
                   >
                     {user.roleDisplay ?? getRoleText(user.role)}
                   </span>
+                  {user.isMaster && (
+                    <span className="inline-block px-3 py-1 text-xs font-medium rounded-full bg-amber-100 text-amber-900 border border-amber-200">
+                      CMS 마스터
+                    </span>
+                  )}
                 </div>
                 )}
               </div>

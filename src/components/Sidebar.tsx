@@ -8,7 +8,8 @@ import {
   User,
   Droplets,
   LogOut,
-  X
+  X,
+  Shield,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
@@ -41,11 +42,21 @@ const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onMobileClose }
       title: '완료된 이슈',
       path: '/internalizations',
       icon: Archive
-    }
+    },
+    ...(user?.isMaster
+      ? [
+          {
+            title: 'CMS 관리',
+            path: '/admin/cms',
+            icon: Shield,
+          },
+        ]
+      : []),
   ];
 
   const isActive = (path: string) => {
-    return location.pathname === path || location.pathname.startsWith(path + '/');
+    const p = location.pathname.replace(/^\/cms/, '') || '/';
+    return p === path || p.startsWith(path + '/');
   };
 
   const handleNavClick = () => {

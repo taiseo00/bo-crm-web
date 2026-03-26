@@ -13,6 +13,10 @@ import IssueList from './pages/IssueList';
 import AsPage from './pages/AsPage';
 import MeetingAgendas from './pages/MeetingAgendas';
 import Internalizations from './pages/Internalizations';
+import CmsAdminLayout from './components/CmsAdminLayout';
+import CmsAdminOverview from './pages/CmsAdminOverview';
+import CmsAdminUsersPage from './pages/CmsAdminUsersPage';
+import CmsAdminIssuesPage from './pages/CmsAdminIssuesPage';
 import NotFound from './pages/NotFound';
 
 // 보호된 라우트 컴포넌트
@@ -49,6 +53,9 @@ const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     if (path === '/issues') return '이슈 목록';
     if (path === '/meetings') return '회의 안건';
     if (path === '/internalizations') return '완료된 이슈';
+    if (path.startsWith('/admin/cms/issues')) return '전체 이슈 (CMS)';
+    if (path.startsWith('/admin/cms/users')) return '사용자 관리 (CMS)';
+    if (path.startsWith('/admin/cms')) return 'CMS 관리';
     if (path.startsWith('/admin/users')) return '유저 관리';
     if (path.startsWith('/admin/site')) return '사이트 관리';
     return '대시보드';
@@ -150,6 +157,20 @@ function App() {
                 }
               />
 
+              <Route
+                path="/admin/cms"
+                element={
+                  <ProtectedRoute>
+                    <MainLayout>
+                      <CmsAdminLayout />
+                    </MainLayout>
+                  </ProtectedRoute>
+                }
+              >
+                <Route index element={<CmsAdminOverview />} />
+                <Route path="users" element={<CmsAdminUsersPage />} />
+                <Route path="issues" element={<CmsAdminIssuesPage />} />
+              </Route>
 
               {/* 404 처리 - 인증 여부와 관계없이 표시 */}
               <Route path="*" element={<NotFound />} />

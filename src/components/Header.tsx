@@ -120,7 +120,12 @@ const Header: React.FC<HeaderProps> = ({ title, onMenuClick }) => {
           >
             <div className="text-right hidden sm:block">
               <p className="text-xs md:text-sm font-medium text-gray-800">{user?.name}</p>
-              <p className="text-xs text-gray-500">{user?.roleDisplay ?? getRoleText(user?.role || '')}</p>
+              <p className="text-xs text-gray-500">
+                {user?.roleDisplay ?? getRoleText(user?.role || '')}
+                {user?.isMaster && (
+                  <span className="text-amber-700 font-medium"> · CMS마스터</span>
+                )}
+              </p>
             </div>
             <div className="w-8 h-8 md:w-10 md:h-10 bg-gradient-to-br from-water-blue-500 to-water-teal-500 rounded-full flex items-center justify-center text-white font-bold relative overflow-hidden text-sm md:text-base">
               {user?.name.charAt(0)}
