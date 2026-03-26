@@ -56,7 +56,11 @@ function createClient(baseURL: string) {
       }
       if (status === 403) {
         const data = err.response?.data as { message?: string } | undefined;
-        toast.error(data?.message ?? '권한이 없습니다.');
+        const url = String(err.config?.url ?? '');
+        // 로그인 직후 users/sync 비활성(403)은 AppContext·LoginPage에서 메시지 통일
+        if (!url.includes('users/sync')) {
+          toast.error(data?.message ?? '권한이 없습니다.');
+        }
       }
       return Promise.reject(err);
     }

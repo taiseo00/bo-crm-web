@@ -146,6 +146,11 @@ export const RankLevel: Record<Rank, number> = {
   DAEPIO: 10
 };
 
+/** 로그인 결과 — 비활성 계정은 대시보드 진입 전 차단 */
+export type LoginResult =
+  | { ok: true }
+  | { ok: false; reason: 'inactive' | 'invalid_credentials' };
+
 // 사용자 권한 타입
 export type UserRole = 'super_admin' | 'admin' | 'user' | 'guest';
 

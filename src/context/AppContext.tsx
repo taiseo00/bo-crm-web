@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import type { User, Issue, MeetingAgenda, Internalization, ClosedTicket, Notification } from '../types';
+import type { User, Issue, MeetingAgenda, Internalization, ClosedTicket, Notification, LoginResult } from '../types';
 import { IssueStatus, Rank, getIssueStatusLabel } from '../types';
 import { loginApi } from '../api/auth';
 import { cmsFetchMe, cmsSyncUser, gatewayApi, parseOne } from '../api';
@@ -13,7 +13,7 @@ interface AppContextType {
   // Auth
   user: User | null;
   users: User[]; // 모든 사용자 목록
-  login: (username: string, password: string) => Promise<boolean>;
+  login: (username: string, password: string) => Promise<LoginResult>;
   logout: () => void;
   isAuthenticated: boolean;
 
@@ -229,11 +229,18 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     return () => clearInterval(interval);
   }, []);
 
-  const login = async (username: string, password: string): Promise<boolean> => {
+  const clearLoginSession = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('refreshToken');
+    localStorage.removeItem('user');
+    setUser(null);
+  };
+
+  const login = async (username: string, password: string): Promise<LoginResult> => {
     try {
       const res = await loginApi(username, password);
       const token = res.accessToken;
-      if (!token) return false;
+      if (!token) return { ok: false, reason: 'invalid_credentials' };
 
       localStorage.setItem('token', token);
 
@@ -280,8 +287,21 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
           email: user.email || '',
           ...(user.userSid != null ? { userSid: user.userSid } : {}),
         });
+        if (!cms.active) {
+          clearLoginSession();
+          return { ok: false, reason: 'inactive' };
+        }
         user = { ...user, isMaster: cms.master };
-      } catch {
+      } catch (err: unknown) {
+        const ax = err as { response?: { status?: number; data?: { message?: string } } };
+        const status = ax.response?.status;
+        const msg = String(ax.response?.data?.message ?? '');
+        const isInactiveForbidden =
+          status === 403 && (msg.includes('비활성') || /inactive/i.test(msg));
+        if (isInactiveForbidden) {
+          clearLoginSession();
+          return { ok: false, reason: 'inactive' };
+        }
         user = { ...user, isMaster: false };
         if (import.meta.env.DEV) console.warn('[CMS] /users/sync 실패 — isMaster는 false로 둡니다.');
       }
@@ -291,9 +311,10 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
       if (password) {
         localStorage.setItem(`itm_password_${user.id}`, password);
       }
-      return true;
+      return { ok: true };
     } catch {
-      return false;
+      clearLoginSession();
+      return { ok: false, reason: 'invalid_credentials' };
     }
   };
 

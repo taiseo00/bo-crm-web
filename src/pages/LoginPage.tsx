@@ -24,13 +24,15 @@ const LoginPage: React.FC = () => {
     e.preventDefault();
     setError('');
 
-    const success = await login(username, password);
-    if (success) {
+    const result = await login(username, password);
+    if (result.ok) {
       setIsExiting(true);
       // 페이드 아웃 애니메이션 후 네비게이션
       setTimeout(() => {
         navigate('/dashboard');
       }, 500);
+    } else if (result.reason === 'inactive') {
+      setError('비활성화된 계정입니다. 관리자에게 문의하세요.');
     } else {
       setError('아이디 또는 비밀번호가 올바르지 않습니다.');
     }
