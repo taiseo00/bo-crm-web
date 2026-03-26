@@ -46,6 +46,9 @@ interface CreateIssueModalProps {
   guestMode?: boolean;
   /** 비로그인 등록 성공 시 (폼 리마운트 등) */
   onGuestSuccess?: () => void;
+  /** 제목 왼쪽에 표시할 로고 (예: AS 페이지) */
+  titleLogoSrc?: string;
+  titleLogoAlt?: string;
 }
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
@@ -85,6 +88,8 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({
   initialStatusCode,
   guestMode = false,
   onGuestSuccess,
+  titleLogoSrc,
+  titleLogoAlt = 'KSMARTPIA',
 }) => {
   const { user, addIssue } = useApp();
   const queryClient = useQueryClient();
@@ -405,15 +410,24 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({
           )}
           {/* 헤더 */}
           <div className={isPage ? 'mb-3 sm:mb-4' : 'mb-4 md:mb-6'}>
-            <h2
-              className={
-                isPage
-                  ? 'text-lg sm:text-xl font-bold text-gray-800'
-                  : 'text-xl md:text-2xl font-bold text-gray-800'
-              }
-            >
-              {customTitle ?? '새 이슈 등록'}
-            </h2>
+            <div className="flex items-center justify-between gap-3 min-w-0 w-full">
+              <h2
+                className={
+                  isPage
+                    ? 'text-lg sm:text-xl font-bold text-gray-800 min-w-0 pr-2'
+                    : 'text-xl md:text-2xl font-bold text-gray-800 min-w-0 pr-2'
+                }
+              >
+                {customTitle ?? '새 이슈 등록'}
+              </h2>
+              {titleLogoSrc ? (
+                <img
+                  src={titleLogoSrc}
+                  alt={titleLogoAlt}
+                  className="h-7 sm:h-8 w-auto max-w-[min(200px,45vw)] object-contain object-right shrink-0"
+                />
+              ) : null}
+            </div>
             <p
               className={
                 isPage
@@ -422,7 +436,7 @@ const CreateIssueModal: React.FC<CreateIssueModalProps> = ({
               }
             >
               {guestMode
-                ? '로그인 없이 접수합니다. 이름과 연락처(전화 또는 이메일)를 입력해 주세요.'
+                ? 'AS 요청을 접수합니다. 이름과 연락처(전화 또는 이메일)를 입력해 주세요.'
                 : (customSubtitle ?? '새로운 이슈를 등록하고 관리하세요.')}
             </p>
           </div>
